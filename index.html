@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SAM &amp; SYA: Dragon Slayer</title>
-<meta name="theme-color" content="#5a0c12"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dragon Slayer"><meta name="application-name" content="Dragon Slayer"><meta name="format-detection" content="telephone=no"><meta name="author" content="MUHAMAD SYAMSURI AL AZIZ">
+<meta name="theme-color" content="#5a0c12"><link rel="manifest" href="/dragon-slayer/manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="/dragon-slayer/ds-icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/dragon-slayer/ds-apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dragon Slayer"><meta name="application-name" content="Dragon Slayer"><meta name="format-detection" content="telephone=no"><meta name="author" content="MUHAMAD SYAMSURI AL AZIZ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -2167,7 +2167,7 @@ function makeBG(i){i=ART(i);const rng=mulberry(1000+i*77),L=[],lay=(f,fn,yo)=>{c
   const B={sky,layers:L};if(i===2)B.smoke=[40,150,250,330,430];if(i===5)B.pulse=1;atmoBake(B,i);return B}
 function drawBG(ctx,B,cam,VW,VH,lvH,tm){tm=tm||0;for(let x=0;x<VW;x+=BGW)ctx.drawImage(B.sky,x,VH-BGH);if(VH>BGH){ctx.drawImage(B.sky,0,0,8,1,0,0,VW,VH-BGH)}
   B.layers.forEach((l,li)=>{const ox=-Math.floor(cam.x*l.f)%BGW,oy=Math.round(VH-BGH+(lvH-VH-cam.y)*l.f*.5);
-    if(l.sway&&SAVE.set.q>0){for(let y=0;y<BGH;y+=8){const a=Math.max(0,1-y/(BGH*.78)),dx=Math.round(Math.sin(tm*.03+y*.045+li)*l.sway*a);for(let x=ox-BGW;x<VW;x+=BGW)ctx.drawImage(l.cv,0,y,BGW,8,x+dx,oy+y,BGW,8)}}
+    if(l.sway&&SAVE.set.q>0){{let y0=0,d0=null;for(let y=0;;y+=8){const end=y>=BGH,dx=end?NaN:Math.round(Math.sin(tm*.03+y*.045+li)*l.sway*Math.max(0,1-y/(BGH*.78)));if(d0===null){d0=dx;y0=y;continue}if(dx!==d0){const hh=Math.min(y,BGH)-y0;if(hh>0)for(let x=ox-BGW;x<VW;x+=BGW)ctx.drawImage(l.cv,0,y0,BGW,hh,x+d0,oy+y0,BGW,hh);y0=y;d0=dx}if(end)break}}}
     else for(let x=ox;x<VW;x+=BGW)ctx.drawImage(l.cv,x,oy);
     if(l.falls&&SAVE.set.q>0)for(const f of l.falls)for(let x=ox-BGW;x<VW;x+=BGW){const X=x+f.x;if(X>VW||X+f.w<0)continue;ctx.fillStyle='#ffffff';for(let k=0;k<14;k++){const yy=((k*13+tm*1.6+(k%3)*5)%f.h)|0;ctx.fillRect(X+((k*5)%f.w),oy+f.y+yy,1,3)}ctx.fillStyle='#e8f8ff';for(let k=0;k<8;k++){const a=(tm*.12+k*.8);ctx.fillRect(X-4+((k*7+tm*.3)%(f.w+8)|0),oy+f.y+f.h-6+Math.round(Math.sin(a)*2),2,2)}}
     if(li===1&&B.smoke&&SAVE.set.q>0){for(const sx0 of B.smoke)for(let x=ox-BGW;x<VW;x+=BGW)for(let k=0;k<7;k++){const u=((tm*.004+k/7+sx0*.01)%1),px=x+sx0+Math.sin(u*6+sx0)*6+u*18,py=oy+170-u*150,r=3+u*12;if(px<-20||px>VW+20)continue;ctx.globalAlpha=.32*(1-u);ctx.fillStyle=k&1?'#3a2a2e':'#4e3c3e';ctx.beginPath();ctx.arc(px|0,py|0,r,0,TAU);ctx.fill()}ctx.globalAlpha=1}
@@ -7903,7 +7903,7 @@ function addBian(L) { if (M.stations.some(s => s.k === 'bian')) return; SPR.w_bi
 M.onStart = function (i) { const st = STAGES[i] || {}, L = G.lvl; M.shades = 0;
   if (st.mode === 'lobby') { try { SPR.w_tio = M.npcFrame('tio', 'idle', 0); } catch (e) {} M.stations = LST.map(s => ({ k: s[0], x: TX(s[1]), ly: GY - SPR[s[2]].height - 9, label: TR(...s[3]), act: TR(...s[4]) }));
     bianCheck().then(here => { if (G.lvl !== L) return; if (here) { addBian(L); UI.note('legend', { t: TR('A mysterious merchant appeared!', 'Pedagang misterius muncul!'), s: TR('Bian waits at the east end of the lobby.', 'Bian menunggu di ujung timur lobby.'), ic: 'wi:s:crest' }); AU.sfx('levelup'); } }).catch(() => {}); hallLoad().catch(() => {}); }
-  else if (st.mode === 'hall') { for (const ch of ['sam', 'sya']) try { HKEY[ch] = null; bakeHero(ch); } catch (e) {}
+  else if (st.mode === 'hall') { for (const ch of ['sam', 'sya']) try { bakeHero(ch); } catch (e) {}
     M.stations = [{ k: 'hinfo', x: TX(6), ly: GY - 32, label: TR('THE RECORD', 'CATATAN'), act: TR('Read the record', 'Baca catatan') }, { k: 'hexit', x: TX(92), ly: GY - 52, label: TR('BACK TO LOBBY', 'KE LOBBY'), act: TR('Return to the lobby', 'Kembali ke lobby') }]; hallLoad(1).catch(() => {}); }
   else if (st.w) { const mech = REG[st.r].mech; if (mech) setTimeout(() => { if (G.lvl === L && G.state === 'play') UI.note('info', { t: TR('Map hazard', 'Bahaya map'), s: TR(...MECH[mech]), ic: 'info' }); }, 2200); } };
 function hubTick(L) { const p = me(); let best = null, bd = 26; if (p) for (const s of M.stations) { const d = Math.abs(p.x - s.x); if (d < bd) { bd = d; best = s; } }
@@ -11721,7 +11721,11 @@ html.shortH .lbchip.pxchip{top:calc(78px + env(safe-area-inset-top,0px))}
    ===================================================================== */
 { const Dc = document, El = Dc.documentElement, mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
   const fsEl = () => Dc.fullscreenElement || Dc.webkitFullscreenElement || null;
-  const installed = () => mq('(display-mode: fullscreen)') || mq('(display-mode: standalone)') || navigator.standalone === true;
+  /* the Android app (Trusted Web Activity) opens the site with an android-app:// referrer; it runs in native immersive mode */
+  try { if (/^android-app:\/\//.test(document.referrer || '') || /[?&]src=twa\b/.test(location.search)) sessionStorage.setItem('ds_twa', '1'); } catch (e) {}
+  const isTWA = () => { try { return sessionStorage.getItem('ds_twa') === '1'; } catch (e) { return false; } };
+  const installed = () => isTWA() || mq('(display-mode: fullscreen)') || mq('(display-mode: standalone)') || navigator.standalone === true;
+  RB.isTWA = isTWA; RB.installed = installed;
   const canFS = () => !!(El.requestFullscreen || El.webkitRequestFullscreen) && Dc.fullscreenEnabled !== false && Dc.webkitFullscreenEnabled !== false;
   const isTouch = () => !!UI.isTouch || mq('(pointer:coarse)');
   const autoOn = () => { try { const v = SAVE.set.autoFS; return v !== 0 && v !== false; } catch (e) { return true; } };
@@ -11735,7 +11739,7 @@ html.shortH .lbchip.pxchip{top:calc(78px + env(safe-area-inset-top,0px))}
     const chrome = android && /^https?:$/.test(location.protocol) ? `<a class="btn" href="intent://${url}#Intent;scheme=https;package=com.android.chrome;end">${TR('Open in Chrome', 'Buka di Chrome')}</a>` : '';
     b.innerHTML = `<span>${ios ? TR('This browser has no full screen. Tap Share, then Add to Home Screen: the game then opens full screen by itself.', 'Browser ini tidak punya layar penuh. Ketuk Bagikan, lalu Tambahkan ke Layar Utama: game akan terbuka layar penuh sendiri.') : TR('This browser refused full screen. Open the game in Chrome, or install it: the installed game opens full screen by itself.', 'Browser ini menolak layar penuh. Buka game di Chrome, atau pasang sebagai aplikasi: game yang terpasang terbuka layar penuh sendiri.')}</span>${chrome}${ios ? '' : `<button data-a="rbinstall">${TR('Install', 'Pasang aplikasi')}</button>`}<button data-a="rbfsx" aria-label="close">×</button>`; b.classList.add('on'); }
   function tap(e) { if (e.type === 'pointerup' && e.pointerType === 'mouse') return; if (!isTouch() || !autoOn() || installed()) return; if (fsEl()) { if (FS.shown) hide(); return; }
-    const tg = e.target; if (!tg || !tg.closest) return; if (tg.closest('input,textarea,select,[contenteditable="true"],#fsgate,#bootx,#rbfs,.px-zoom')) return;
+    const tg = e.target; if (!tg || !tg.closest) return; if (tg.closest('input,textarea,select,[contenteditable="true"],#fsgate,#bootx,#rbfs,#rbfsr,#rbstart,.px-zoom,.rbcf')) return;
     const el = tg.closest('[data-a],button,a'); if (el) { if (el.tagName === 'A' && el.getAttribute('href')) return; const a = (el.dataset && el.dataset.a) || ''; if ((a && SENS_A.test(a)) || SENS_T.test(el.textContent || '')) return; }
     if (!canFS()) { show(); return; }
     if (performance.now() < FS.hold) return;
@@ -11762,6 +11766,88 @@ html.shortH .lbchip.pxchip{top:calc(78px + env(safe-area-inset-top,0px))}
 html .lbchip.rbichip{top:calc(134px + env(safe-area-inset-top,0px));border-color:#8ae0a0;color:#d8ffe0;box-shadow:0 0 0 2px #120e1c,0 0 12px rgba(138,224,160,.3)}
 html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
 .rbfs-set{flex-wrap:wrap;gap:6px}
+`; }
+/* ---------- 95b-start.js ---------- */
+/* =====================================================================
+   START FLOW: MULAI BERMAIN -> full screen -> loading -> main menu
+
+   1. The game opens on the start screen with one button, MULAI BERMAIN.
+      (The game keeps loading behind it, so the wait afterwards is short.)
+   2. The tap asks the browser for full screen inside that same tap; this
+      is the only moment a browser allows it.
+   3. The loading screen appears, with its progress bar and a moving
+      loading emblem, already in full screen.
+   4. When loading ends the main menu opens by itself: no second tap.
+   Full screen counts as on only after the browser confirms it. If the
+   browser refuses, a small panel offers Try again (its own tap) and
+   Continue without full screen. Browsers without the Full-screen API
+   (iPhone) get the page pinned to the whole window instead.
+   The installed app (manifest display: fullscreen) and the Android APK
+   (Trusted Web Activity, native immersive mode) skip all of this: they
+   are full screen before the page even loads.
+   ===================================================================== */
+{ const Dc = document, El = Dc.documentElement;
+  const fsEl = () => Dc.fullscreenElement || Dc.webkitFullscreenElement || null;
+  const canFS = () => !!(El.requestFullscreen || El.webkitRequestFullscreen) && Dc.fullscreenEnabled !== false && Dc.webkitFullscreenEnabled !== false;
+  const autoOn = () => { try { const v = SAVE.set.autoFS; return v !== 0 && v !== false; } catch (e) { return true; } };
+  const ID = (() => { let l = ''; try { l = (JSON.parse(localStorage.getItem('samsya_dragon_slayer_v2') || 'null') || {}).set.lang || ''; } catch (e) {} return (l || (navigator.language || '')).toLowerCase().indexOf('id') === 0; })();
+  const tx = (en, id) => ID ? id : en;
+  const ST = RB.START = { shown: false, tapped: false, state: '' };
+  const boot = Dc.getElementById('bootx');
+  function request() { let p; try { p = El.requestFullscreen ? El.requestFullscreen({ navigationUI: 'hide' }) : (El.webkitRequestFullscreen(), null); } catch (e) { p = Promise.reject(e); }
+    return new Promise(res => { let done = false; const fin = ok => { if (done) return; done = true; Dc.removeEventListener('fullscreenchange', chg); Dc.removeEventListener('webkitfullscreenchange', chg); res(ok); };
+      const chg = () => { if (fsEl()) fin(true); }; Dc.addEventListener('fullscreenchange', chg); Dc.addEventListener('webkitfullscreenchange', chg);
+      if (p && p.then) p.then(() => setTimeout(() => fin(!!fsEl()), 60), () => fin(false)); setTimeout(() => fin(!!fsEl()), 1500); }); }
+  function after(ok) { ST.state = ok ? 'on' : 'refused'; try { if (ok) tryLock(); } catch (e) {} try { resize(); setTimeout(() => { try { resize(); } catch (e) {} }, 250); } catch (e) {}
+    if (ok) { hidePanel(); return; } showPanel(); }
+  function pseudo() { El.classList.add('rb-pfs'); try { window.scrollTo(0, 1); resize(); } catch (e) {} }
+  /* the start screen */
+  function gate() { const g = Dc.createElement('div'); g.id = 'rbstart'; g.innerHTML = `<button type="button" class="rbs-go"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg><b>${tx('START PLAYING', 'MULAI BERMAIN')}</b></button><small>${canFS() ? tx('The game opens in full screen', 'Game dibuka dalam layar penuh') : tx('Tap to start', 'Ketuk untuk mulai')}</small>`;
+    g.querySelector('.rbs-go').addEventListener('click', go); return g; }
+  function go(e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (ST.tapped) return; ST.tapped = true;
+    try { AU.init && AU.init(); } catch (er) {}
+    let pr = null; if (canFS() && !fsEl()) { ST.state = 'asking'; pr = request(); } else if (!fsEl()) pseudo();   /* asked inside the tap, before anything else */
+    window.DS_FSGATE = { tapped: true };                                                 /* the boot screen goes on to the menu by itself when loading ends */
+    const g = Dc.getElementById('rbstart'); if (g) { g.classList.add('out'); setTimeout(() => g.remove(), 380); }
+    if (boot) boot.classList.remove('rb-wait');
+    if (pr) pr.then(after); else if (fsEl()) after(true); else { ST.state = 'pseudo'; try { resize(); } catch (er) {} } }
+  /* refused: try again (its own tap) or go on without full screen */
+  function showPanel() { let p = Dc.getElementById('rbfsr'); if (!p) { p = Dc.createElement('div'); p.id = 'rbfsr'; Dc.body.appendChild(p); }
+    p.innerHTML = `<span>${tx('The browser did not allow full screen.', 'Browser belum mengizinkan layar penuh.')}</span><button type="button" data-k="retry">${tx('Try again', 'Coba lagi')}</button><button type="button" data-k="skip">${tx('Continue without', 'Lanjut tanpa layar penuh')}</button>`;
+    p.querySelector('[data-k="retry"]').addEventListener('click', ev => { ev.stopPropagation(); if (!canFS()) { pseudo(); hidePanel(); return; } p.classList.add('busy'); request().then(ok => { p.classList.remove('busy'); after(ok); }); });
+    p.querySelector('[data-k="skip"]').addEventListener('click', ev => { ev.stopPropagation(); pseudo(); hidePanel(); ST.state = 'skipped'; try { RB.FS.hold = performance.now() + 60000; } catch (er) {} });
+    p.classList.add('on'); }
+  function hidePanel() { const p = Dc.getElementById('rbfsr'); if (p) p.remove(); }
+  ST.retryPanel = showPanel;
+  /* a smooth loading emblem inside the loading screen */
+  if (boot) { const f = boot.querySelector('.bx-foot'); if (f && !f.querySelector('.rbs-spin')) { const s = Dc.createElement('div'); s.className = 'rbs-spin'; s.innerHTML = '<i></i><i></i><i></i><b></b>'; f.insertBefore(s, f.firstChild); } }
+  const app = RB.installed && RB.installed();
+  if (boot && !app && autoOn() && !fsEl()) {
+    ST.shown = true; boot.classList.add('rb-wait'); boot.appendChild(gate());
+    const old = Dc.getElementById('fsgate'); if (old) old.remove();                  /* the older phone-only gate is replaced by this one */
+  }
+  /* inside the APK the Android system keeps the game immersive; the page must not use the Full-screen API on top of it */
+  if (RB.isTWA && RB.isTWA()) window.DS_FSGATE = { tapped: true };                  /* no start tap needed: loading goes straight on to the menu */
+  if (RB.isTWA && RB.isTWA()) Dc.addEventListener('DOMContentLoaded', () => { try { UI.goFull = () => Promise.resolve(true); UI.autoFull = () => {}; } catch (e) {} });
+  Dc.addEventListener('fullscreenchange', () => { if (fsEl()) hidePanel(); });
+  css.textContent += `
+#bootx.rb-wait .bx-foot{visibility:hidden}
+#rbstart{position:absolute;left:0;right:0;bottom:max(calc(6 * var(--vh,1vh)),env(safe-area-inset-bottom,0px));z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .35s,transform .35s}
+#rbstart.out{opacity:0;transform:translateY(10px);pointer-events:none}
+#rbstart .rbs-go{display:flex;align-items:center;gap:12px;font-family:"Press Start 2P","Courier New",monospace;font-size:clamp(11px,3.8vmin,17px);letter-spacing:.06em;color:#1a0d05;padding:0 26px;min-height:58px;background:linear-gradient(180deg,#ffe9a0,#f2b63d 60%,#c98522);border:3px solid #1a0d05;box-shadow:0 0 0 3px #f2b63d,0 6px 0 #5a2f08,0 0 26px rgba(242,182,61,.55);cursor:pointer;animation:rbsPulse 1.6s ease-in-out infinite;touch-action:manipulation}
+#rbstart .rbs-go svg{width:18px;height:18px}
+#rbstart small{font-family:"Pixelify Sans","Trebuchet MS",sans-serif;font-size:clamp(12px,3.2vmin,15px);color:#f4ecff;text-shadow:0 2px 0 #000;opacity:.85}
+@keyframes rbsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.bx-foot .rbs-spin{position:relative;width:34px;height:34px;margin:0 auto 6px}
+.rbs-spin i{position:absolute;inset:0;border:3px solid transparent;border-top-color:#f2b63d;border-radius:50%;animation:rbsSpin 1.1s linear infinite}
+.rbs-spin i:nth-child(2){inset:5px;border-top-color:#c58cff;animation-duration:1.6s;animation-direction:reverse}
+.rbs-spin i:nth-child(3){inset:10px;border-top-color:#7ad4ff;animation-duration:.9s}
+.rbs-spin b{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;background:#ffe27a;box-shadow:0 0 8px #ffb030;animation:rbsGlow 1.2s ease-in-out infinite}
+@keyframes rbsSpin{to{transform:rotate(360deg)}}@keyframes rbsGlow{50%{opacity:.35;transform:scale(.6)}}
+#bootx .bx-bar i{transition:width .35s ease-out}
+#rbfsr{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:275;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:min(94vw,560px);padding:8px 10px;background:rgba(26,16,46,.97);border:2px solid #ffe27a;box-shadow:0 0 0 2px #120e1c;color:#f0e3c2;font:12px/1.35 var(--body,sans-serif)}
+#rbfsr button{font:9px var(--disp,monospace);padding:8px 9px;background:#f2b63d;color:#1a0d05;border:0;cursor:pointer}#rbfsr button[data-k="skip"]{background:#30264a;color:#f0e3c2}#rbfsr.busy{opacity:.6;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#rbstart .rbs-go,.rbs-spin i,.rbs-spin b{animation:none}}
 `; }
 /* ---------- 96-perf.js ---------- */
 /* =====================================================================
@@ -12500,7 +12586,7 @@ window.FSX={enter,lockLand,state:S};
 })();
 </script>
 <script>
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){const b=location.pathname.indexOf('/dragon-slayer/')===0?'/dragon-slayer/':location.pathname.replace(/[^/]*$/,'');navigator.serviceWorker.register(b+'service-worker.js',{scope:b}).then(r=>{window.DS_SWREG=r}).catch(e=>console.warn('[SW] register',e))}
 </script>
 </body>
 </html>

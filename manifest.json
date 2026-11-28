@@ -1,73 +1,31 @@
 {
-  "id": "./",
-  "name": "SAM & SYA: Dragon Slayer",
-  "short_name": "Dragon Slayer",
-  "description": "RPG aksi pixel anime: 50 map di 10 wilayah, lobby, crafting, pet naga, Boss Raid, dan duel 1 VS 1.",
+  "id": "/dragon-slayer/",
+  "name": "SAM & SYA: DRAGON SLAYER",
+  "short_name": "DRAGON SLAYER",
+  "description": "Game RPG aksi pixel art: Sam dan Sya melawan naga di 50 map, cerita The Last Tear dan Babak Kedua, multipemain, dan Hall of Legends.",
   "lang": "id",
   "dir": "ltr",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/dragon-slayer/",
+  "scope": "/dragon-slayer/",
   "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone"
-  ],
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#0b0614",
   "theme_color": "#5a0c12",
-  "categories": [
-    "games",
-    "entertainment"
-  ],
+  "categories": ["games", "entertainment"],
   "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "icon-48.png",
-      "sizes": "48x48",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-72.png",
-      "sizes": "72x72",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-96.png",
-      "sizes": "96x96",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-144.png",
-      "sizes": "144x144",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-maskable-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/dragon-slayer/ds-icon-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-72.png", "sizes": "72x72", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-96.png", "sizes": "96x96", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-144.png", "sizes": "144x144", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/dragon-slayer/ds-icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/dragon-slayer/ds-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/dragon-slayer/ds-shot-menu.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Menu utama DRAGON SLAYER" },
+    { "src": "/dragon-slayer/ds-shot-gameplay.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Bertarung di map dunia" }
   ]
 }
