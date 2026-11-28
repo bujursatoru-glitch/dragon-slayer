@@ -11453,9 +11453,14 @@ SHOP.fetchGrants = async function (announce) { if (!online()) return false; cons
   catch (e) { SHOP.grantErr = SHOP.err(e); console.warn('[SHOP] grants', e); return false; } };
 function listenGrants() { if (SHOP.unG) { try { SHOP.unG(); } catch (e) {} SHOP.unG = null; } if (!online()) return; const uid = SHOP.uid(), m = fsm(); if (!m.onSnapshot) return; let first = true;
   try { SHOP.unG = m.onSnapshot(m.query(cref('shop_grants'), m.where('uid', '==', uid)), s => { if (SHOP.uid() !== uid) return; const map = {}; s.forEach(d => { const g = d.data(); if (g && g.sku && !g.revoked) map[g.sku] = d.id; }); setOwn(uid, map, !first); first = false; UI.refreshIf('pxshop'); UI.refreshIf('pxitem'); }, e => { SHOP.grantErr = SHOP.err(e); }); } catch (e) { console.warn('[SHOP] listen', e); } }
+/* The owner's account (the full ID the owner supplied) is an administrator without any setup in the console.
+   The same ID is in firestore.rules, and the rules are what decide: this constant only shows the Admin button.
+   More admins: documents in shop_admins, created in the console. */
+const OWNER_UID = 'sYuXSJCAIcYncwW8naTcoy7Pw4g1';
+SHOP.isOwner = uid => uid === OWNER_UID;
 SHOP.onAuth = async function () { const uid = SHOP.uid(), c = lsGet(OKEY);
-  if (uid) { if (!c || c.uid !== uid) { SHOP.own = {}; SHOP.ownUid = uid; applyOwned(); } SHOP.admin = false; await SHOP.loadCat(); await SHOP.fetchGrants(false); listenGrants();
-    try { const a = await fsm().getDoc(dref('shop_admins', uid)); SHOP.admin = SHOP.uid() === uid && a.exists(); } catch (e) { SHOP.admin = false; }
+  if (uid) { if (!c || c.uid !== uid) { SHOP.own = {}; SHOP.ownUid = uid; applyOwned(); } SHOP.admin = SHOP.isOwner(uid); await SHOP.loadCat(); await SHOP.fetchGrants(false); listenGrants();
+    if (!SHOP.admin) { try { const a = await fsm().getDoc(dref('shop_admins', uid)); SHOP.admin = SHOP.uid() === uid && a.exists(); } catch (e) { SHOP.admin = false; } }
     UI.refreshIf('pxshop'); UI.refreshIf('title'); }
   else { SHOP.admin = false; if (SHOP.unG) { try { SHOP.unG(); } catch (e) {} SHOP.unG = null; } if (!SHOP.ready) SHOP.loadCat().then(() => UI.refreshIf('pxshop')); } };
 /* first paint: what this device last knew, so bought items are there before the network answers and offline */
@@ -11696,6 +11701,68 @@ html.shortH .lbchip.pxchip{top:calc(78px + env(safe-area-inset-top,0px))}
 .px-legend{display:none}.px-amt b{font-size:20px}.px-logo b{font-size:14px}.px-qrb img{height:calc(40 * var(--vh,1vh))}}
 @media (max-width:560px){.px-det,.px-pay{flex-direction:column;align-items:center}.px-show{flex:none}}
 `;
+/* ---------- 95-fullscreen.js ---------- */
+/* =====================================================================
+   FULL SCREEN FROM THE FIRST TOUCH
+   What a browser allows: a page may enter full screen only inside a touch.
+   So in a browser tab the earliest possible moment is the player's first
+   tap; with no tap at all it is only possible in the installed app
+   (manifest display: fullscreen), which opens full screen by itself.
+
+   The game already had the "MULAI FULLSCREEN" gate. This part closes the gaps:
+   - every tap, on every screen, puts the game back in full screen when it is
+     not (before: only after the gate or a play button had been used, and it
+     gave up for good after three refusals);
+   - when the browser refuses (in-app browsers of chat apps often do), the
+     player is told why and gets a working way out: open in Chrome, or
+     install the game as an app;
+   - an Install button on the title screen and in the settings.
+   The player's own switch (Settings > auto full screen) is respected.
+   ===================================================================== */
+{ const Dc = document, El = Dc.documentElement, mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+  const fsEl = () => Dc.fullscreenElement || Dc.webkitFullscreenElement || null;
+  const installed = () => mq('(display-mode: fullscreen)') || mq('(display-mode: standalone)') || navigator.standalone === true;
+  const canFS = () => !!(El.requestFullscreen || El.webkitRequestFullscreen) && Dc.fullscreenEnabled !== false && Dc.webkitFullscreenEnabled !== false;
+  const isTouch = () => !!UI.isTouch || mq('(pointer:coarse)');
+  const autoOn = () => { try { const v = SAVE.set.autoFS; return v !== 0 && v !== false; } catch (e) { return true; } };
+  const android = /Android/i.test(navigator.userAgent || ''), ios = /iP(hone|od|ad)/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const FS = RB.FS = { fails: 0, hold: 0, shown: false, closed: false, prompt: null, t: 0 };
+  const SENS_A = /^(login|logout|sign|google|invite|pvinvite|pvcopy|copy|pxcopy|share|link|unlink|export|import|del|rbinstall|rbfsx)/i, SENS_T = /google|login|logout|keluar akun|bagikan|share|salin|copy|undang|invite/i;
+  FS.state = () => installed() ? 'app' : fsEl() ? 'on' : !isTouch() ? 'desktop' : !autoOn() ? 'off' : !canFS() || FS.shown ? 'refused' : 'wait';
+  function bar() { let b = Dc.getElementById('rbfs'); if (!b) { b = Dc.createElement('div'); b.id = 'rbfs'; b.className = 'rbfs'; Dc.body.appendChild(b); } return b; }
+  function hide() { FS.shown = false; const b = Dc.getElementById('rbfs'); if (b) b.classList.remove('on'); }
+  function show() { if (FS.closed || installed() || fsEl()) return; FS.shown = true; const b = bar(), url = location.href.replace(/^https?:\/\//, '').replace(/#.*$/, '');
+    const chrome = android && /^https?:$/.test(location.protocol) ? `<a class="btn" href="intent://${url}#Intent;scheme=https;package=com.android.chrome;end">${TR('Open in Chrome', 'Buka di Chrome')}</a>` : '';
+    b.innerHTML = `<span>${ios ? TR('This browser has no full screen. Tap Share, then Add to Home Screen: the game then opens full screen by itself.', 'Browser ini tidak punya layar penuh. Ketuk Bagikan, lalu Tambahkan ke Layar Utama: game akan terbuka layar penuh sendiri.') : TR('This browser refused full screen. Open the game in Chrome, or install it: the installed game opens full screen by itself.', 'Browser ini menolak layar penuh. Buka game di Chrome, atau pasang sebagai aplikasi: game yang terpasang terbuka layar penuh sendiri.')}</span>${chrome}${ios ? '' : `<button data-a="rbinstall">${TR('Install', 'Pasang aplikasi')}</button>`}<button data-a="rbfsx" aria-label="close">×</button>`; b.classList.add('on'); }
+  function tap(e) { if (e.type === 'pointerup' && e.pointerType === 'mouse') return; if (!isTouch() || !autoOn() || installed()) return; if (fsEl()) { if (FS.shown) hide(); return; }
+    const tg = e.target; if (!tg || !tg.closest) return; if (tg.closest('input,textarea,select,[contenteditable="true"],#fsgate,#bootx,#rbfs,.px-zoom')) return;
+    const el = tg.closest('[data-a],button,a'); if (el) { if (el.tagName === 'A' && el.getAttribute('href')) return; const a = (el.dataset && el.dataset.a) || ''; if ((a && SENS_A.test(a)) || SENS_T.test(el.textContent || '')) return; }
+    if (!canFS()) { show(); return; }
+    if (performance.now() < FS.hold) return;
+    try { UI.autoFull(); } catch (er) {}                 /* arms the game's own keeper and asks for full screen inside this tap */
+    clearTimeout(FS.t); FS.t = setTimeout(() => { if (fsEl()) { FS.fails = 0; hide(); } else if (++FS.fails >= 3) { FS.fails = 0; FS.hold = performance.now() + 20000; show(); } }, 900); }
+  addEventListener('pointerup', tap, { capture: true, passive: true }); addEventListener('touchend', tap, { capture: true, passive: true }); addEventListener('click', tap, true);
+  Dc.addEventListener('fullscreenchange', () => { if (fsEl()) { FS.fails = 0; hide(); } }); Dc.addEventListener('webkitfullscreenchange', () => { if (fsEl()) { FS.fails = 0; hide(); } });
+  /* installing: the browser hands over a prompt when the game can be installed */
+  addEventListener('beforeinstallprompt', e => { try { e.preventDefault(); } catch (er) {} FS.prompt = e; try { UI.refreshIf('title'); UI.refreshIf('settings'); } catch (er) {} });
+  addEventListener('appinstalled', () => { FS.prompt = null; hide(); try { UI.toast(TR('Installed', 'Terpasang'), TR('Open the game from its icon: it starts in full screen.', 'Buka game dari ikonnya: langsung layar penuh.')); UI.refreshIf('title'); } catch (er) {} });
+  UIX.rbinstall = function () { const p = FS.prompt;
+    if (p && p.prompt) { try { p.prompt(); if (p.userChoice) p.userChoice.then(r => { if (r && r.outcome === 'accepted') FS.prompt = null; UI.refreshIf('title'); }, () => {}); } catch (e) {} return; }
+    UI.toast(TR('Install the game', 'Pasang game'), ios ? TR('Tap Share, then Add to Home Screen.', 'Ketuk Bagikan, lalu Tambahkan ke Layar Utama.') : TR('Open the Chrome menu (⋮), then Install app or Add to Home screen.', 'Buka menu Chrome (⋮), lalu Instal aplikasi atau Tambahkan ke layar utama.')); };
+  UIX.rbfsx = function () { FS.closed = true; hide(); };
+  /* title screen: an Install chip on phones while the game is not installed */
+  { const t1 = UI.S.title; UI.S.title = function () { const h = t1.apply(this, arguments); if (!isTouch() || installed()) return h; const b = `<button class="lbchip pxchip rbichip" data-a="rbinstall">${img('star', 'fl')}${TR('Install app', 'Pasang aplikasi')}</button>`, k = h.indexOf('<button class="lbchip'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h + b; }; }
+  /* settings: what the screen is doing now, and the install button */
+  { const s1 = UI.S.settings; UI.S.settings = function () { let h = s1.apply(this, arguments); const st = FS.state(); if (st === 'desktop') return h;
+      const tx = { app: TR('Installed app: full screen from the start.', 'Aplikasi terpasang: layar penuh sejak dibuka.'), on: TR('Full screen is on.', 'Layar penuh aktif.'), off: TR('Auto full screen is switched off above.', 'Layar penuh otomatis dimatikan di atas.'), refused: TR('This browser refused full screen. Open in Chrome or install the game.', 'Browser ini menolak layar penuh. Buka di Chrome atau pasang game.'), wait: TR('Full screen starts at your next tap.', 'Layar penuh aktif pada ketukan berikutnya.') }[st];
+      const row = `<div class="row rbfs-set"><span class="sum">${TR('Full screen', 'Layar penuh')}: ${tx}</span>${st === 'app' ? '' : `<button data-a="rbinstall">${TR('Install app', 'Pasang aplikasi')}</button>`}</div>`, k = h.lastIndexOf('<div class="row end">'); return k > 0 ? h.slice(0, k) + row + h.slice(k) : h + row; }; }
+  css.textContent += `
+#rbfs{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:240;display:none;align-items:center;gap:8px;max-width:min(94vw,640px);padding:7px 9px;background:rgba(26,16,46,.96);border:2px solid #ffe27a;box-shadow:0 0 0 2px #120e1c,0 6px 18px rgba(0,0,0,.6);color:#f0e3c2;font:12px/1.35 var(--body)}
+#rbfs.on{display:flex}#rbfs span{flex:1;min-width:0}#rbfs button,#rbfs a.btn{flex:none;font:9px var(--disp);padding:7px 8px;background:#f2b63d;color:#1a0d05;border:0;text-decoration:none;cursor:pointer;white-space:nowrap}#rbfs button[data-a="rbfsx"]{background:#30264a;color:#f0e3c2;font-size:13px;padding:4px 8px}
+html .lbchip.rbichip{top:calc(134px + env(safe-area-inset-top,0px));border-color:#8ae0a0;color:#d8ffe0;box-shadow:0 0 0 2px #120e1c,0 0 12px rgba(138,224,160,.3)}
+html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
+.rbfs-set{flex-wrap:wrap;gap:6px}
+`; }
 /* ---------- 99-tail.js ---------- */
 /* ---------- done ---------- */
 try { RB.syncFlags(); cnt('rb_lore', loreCount()); cnt('rb_ch', chCount()); cnt('rb_held', heldCount()); } catch (e) {}
