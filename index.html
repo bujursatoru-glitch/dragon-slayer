@@ -11763,10 +11763,510 @@ html .lbchip.rbichip{top:calc(134px + env(safe-area-inset-top,0px));border-color
 html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
 .rbfs-set{flex-wrap:wrap;gap:6px}
 `; }
+/* ---------- 96-perf.js ---------- */
+/* =====================================================================
+   PERFORMANCE + GRAPHICS PRESETS + FULL SCREEN DETAILS
+
+   Measured before this change (Chrome, phone size, CPU slowed 6x):
+     every pixel-font label was drawn letter by letter, four times per
+     letter (three shadow passes + the letter), on every frame. In the hub
+     maps that was most of the frame:
+       Lobby World      723 image draws per frame, 464 of them text
+       Hall of Legends  423 image draws per frame, 288 of them text
+   Fix at the root: a label that is drawn again is kept as one ready image
+   and drawn with a single call. Same pixels, same colours.
+   ===================================================================== */
+{ const T0 = RB.txt0 = window.txt, CACHE = new Map(), SEEN = new Map(), MAX = 700;
+  const norm = s => String(s).toUpperCase().replace(/’/g, "'");
+  window.txt = function (ctx, s, x, y, col = '#fff', sc = 1, al = 0, sh = '#000') {
+    if (typeof col !== 'string' || (sh && typeof sh !== 'string') || !ctx || !ctx.drawImage) return T0.apply(this, arguments);
+    const S = norm(s), key = S + '\u0001' + col + '\u0001' + sc + '\u0001' + (sh || '');
+    let cv = CACHE.get(key);
+    if (!cv) { const n = (SEEN.get(key) | 0) + 1; if (n < 2) { SEEN.set(key, n); if (SEEN.size > 4000) SEEN.clear(); return T0.apply(this, arguments); }   /* one-off text (a damage number) is not worth an image */
+      SEEN.delete(key); const w = txtW(S, sc); cv = mkCanvas(Math.max(1, w + sc + 1), 5 * sc + sc + 1); const c2 = ctx2d(cv); T0(c2, S, 0, 0, col, sc, 0, sh); cv.tw = w;
+      CACHE.set(key, cv); if (CACHE.size > MAX) CACHE.delete(CACHE.keys().next().value); }
+    else { CACHE.delete(key); CACHE.set(key, cv); }                                  /* keep the most recent at the end */
+    const w = cv.tw; x = Math.round(al === 1 ? x - w / 2 : al === 2 ? x - w : x); y = Math.round(y); ctx.drawImage(cv, x, y); };
+  RB.txtCache = { size: () => CACHE.size, clear: () => { CACHE.clear(); SEEN.clear(); } }; }
+
+/* ---------- graphics presets: Low / Medium / High set the existing switches together ---------- */
+const PRESETS = { low: { q: 0, rbFps: 30, rbFx: 0 }, medium: { q: 1, rbFps: 60, rbFx: 1 }, high: { q: 2, rbFps: 60, rbFx: 2 } };
+const PNAME = { low: ['Low', 'Rendah'], medium: ['Medium', 'Sedang'], high: ['High', 'Tinggi'] };
+RB.PRESETS = PRESETS;
+RB.presetNow = function () { const s = SAVE.set; for (const k in PRESETS) { const P = PRESETS[k]; if ((s.q | 0) === P.q && (s.rbFps || 60) === P.rbFps && (s.rbFx == null ? 1 : s.rbFx) === P.rbFx && !s.rbBat) return k; } return ''; };
+RB.applyPreset = function (k, byUser) { const P = PRESETS[k]; if (!P) return; Object.assign(SAVE.set, P); SAVE.set.rbBat = 0; if (byUser) SAVE.set.rbPresetUser = 1; try { RB.applyPerf(); } catch (e) {} try { saveGame(); } catch (e) {} };
+RB.lowEnd = function () { const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency, touch = !!UI.isTouch || (matchMedia && matchMedia('(pointer:coarse)').matches); return !!((mem && mem <= 3) || (touch && cores && cores <= 4)); };
+/* first start on a weak phone: Low, once. A player who picked a preset or changed the old quality switch keeps it. */
+try { if (SAVE.set.rbPresetUser !== 1 && SAVE.set.rbAutoGfx == null) { SAVE.set.rbAutoGfx = 1; if (RB.lowEnd()) RB.applyPreset('low'); } } catch (e) {}
+UIX.rbpreset = function (k) { RB.applyPreset(k, true); this.rerender(); };
+UIX.rbshowfps = function () { SAVE.set.rbShowFps = SAVE.set.rbShowFps ? 0 : 1; saveGame(); fpsEl(); this.rerender(); };
+
+/* ---------- live FPS counter (counts frames that were really drawn) ---------- */
+const FPSC = { n: 0, t: performance.now(), v: 0 };
+function fpsEl() { let e = document.getElementById('rbfpsc'); if (!SAVE.set.rbShowFps) { if (e) e.remove(); return null; } if (!e) { e = document.createElement('div'); e.id = 'rbfpsc'; document.body.appendChild(e); } return e; }
+{ const d0 = window.drawScreen; let drawn = 0; window.drawScreen = function () { drawn++; return d0.apply(this, arguments); }; RB.frames = () => drawn; }
+setInterval(() => { const n = performance.now(), dt = n - FPSC.t; FPSC.v = Math.round(RB.frames ? (RB.frames() - (FPSC.f0 || 0)) * 1000 / dt : 0); FPSC.f0 = RB.frames ? RB.frames() : 0; FPSC.t = n; RB.fps = FPSC.v;
+  const e = fpsEl(); if (e) { e.textContent = FPSC.v + ' FPS'; e.className = FPSC.v >= 50 ? 'ok' : FPSC.v >= 28 ? 'mid' : 'bad'; } }, 500);
+
+/* ---------- settings: preset row + FPS counter switch ---------- */
+{ const s0 = UI.S.settings; UI.S.settings = function () { let h = s0.apply(this, arguments); const cur = RB.presetNow();
+    const row = `<div class="row rbps"><span class="lb">${TR('Graphics', 'Grafis')}</span>${Object.keys(PRESETS).map(k => `<button class="seg ${cur === k ? 'on' : ''}" data-a="rbpreset:${k}">${TR(...PNAME[k])}</button>`).join('')}${cur ? '' : `<span class="hint">${TR('custom', 'kustom')}</span>`}<button class="seg ${SAVE.set.rbShowFps ? 'on' : ''}" data-a="rbshowfps">${TR('Show FPS', 'Tampilkan FPS')}</button></div>
+      <p class="hint rbps-h">${TR('Low: 30 FPS, light effects, for phones with 2–4 GB RAM. Medium: 60 FPS. High: full effects for strong phones and PCs.', 'Rendah: 30 FPS, efek ringan, untuk HP RAM 2–4 GB. Sedang: 60 FPS. Tinggi: efek penuh untuk HP kuat dan PC.')}</p>`;
+    const k = h.indexOf('<div class="rb-set'); if (k > 0) return h.slice(0, k) + row + h.slice(k); const e = h.lastIndexOf('<div class="row end">'); return e > 0 ? h.slice(0, e) + row + h.slice(e) : h + row; }; }
+
+/* =====================================================================
+   FULL SCREEN
+   - Loading screen button reads MULAI BERMAIN; pressing it asks for full
+     screen inside that tap, on phones and now also on PCs.
+   - Where the browser has no full-screen API (iPhone Safari), the page is
+     pinned to the whole window with CSS instead.
+   - Pause menu and Settings get Full screen / Exit full screen and
+     Arrange controls.
+   ===================================================================== */
+{ const Dc = document, El = Dc.documentElement;
+  const fsEl = () => Dc.fullscreenElement || Dc.webkitFullscreenElement || null, canFS = () => !!(El.requestFullscreen || El.webkitRequestFullscreen) && Dc.fullscreenEnabled !== false && Dc.webkitFullscreenEnabled !== false;
+  const autoOn = () => { try { const v = SAVE.set.autoFS; return v !== 0 && v !== false; } catch (e) { return true; } };
+  const req = () => { try { const p = El.requestFullscreen ? El.requestFullscreen({ navigationUI: 'hide' }) : El.webkitRequestFullscreen(); if (p && p.then) p.then(() => { try { tryLock(); } catch (e) {} }, () => {}); } catch (e) {} };
+  const exit = () => { try { (Dc.exitFullscreen || Dc.webkitExitFullscreen).call(Dc); } catch (e) {} };
+  RB.fsToggle = () => { if (fsEl()) exit(); else if (canFS()) req(); else pseudo(!El.classList.contains('rb-pfs')); };
+  function pseudo(on) { El.classList.toggle('rb-pfs', !!on); try { window.scrollTo(0, 1); } catch (e) {} try { resize(); } catch (e) {} }
+  if (!canFS()) pseudo(true);
+  addEventListener('orientationchange', () => { if (El.classList.contains('rb-pfs')) setTimeout(() => pseudo(true), 300); });
+  const relabel = () => { try { LOC.id['bx.start'] = 'MULAI BERMAIN'; LOC.en['bx.start'] = 'START PLAYING'; } catch (e) {} try { const b = Dc.querySelector('#fsgate b'); if (b) b.textContent = LANG === 'id' || /^id/i.test(navigator.language || '') ? 'MULAI BERMAIN' : 'START PLAYING'; } catch (e) {} };
+  relabel();
+  Dc.addEventListener('DOMContentLoaded', () => { relabel(); const B = window.BOOTX; try { if (B) B.key = null; } catch (e) {}
+    if (B && typeof B.start === 'function') { const st0 = B.start; B.start = function () { if (!this.started && !UI.isTouch && autoOn() && canFS() && !fsEl()) req(); return st0.apply(this, arguments); }; } });
+  UIX.rbfstog = function () { RB.fsToggle(); setTimeout(() => { try { this.rerender(); } catch (e) {} }, 400); };
+  { const p0 = UI.S.pause; UI.S.pause = function () { const h = p0.apply(this, arguments), on = !!fsEl() || El.classList.contains('rb-pfs');
+      const b = `<button data-a="rbfstog">${on && fsEl() ? TR('Exit full screen', 'Keluar layar penuh') : TR('Full screen', 'Layar penuh')}</button>${UI.isTouch ? `<button data-a="edit">${TR('Arrange controls', 'Atur tombol kontrol')}</button>` : ''}`;
+      const H = h.replace(/<button data-a="full">[^<]*<\/button>/, b); return H !== h ? H : (h.indexOf('<button data-a="go:settings"') > 0 ? h.replace('<button data-a="go:settings"', b + '<button data-a="go:settings"') : h); }; }
+  { const s1 = UI.S.settings; UI.S.settings = function () { let h = s1.apply(this, arguments); const k = h.indexOf('<div class="row rbfs-set">'); const b = `<button data-a="rbfstog">${fsEl() ? TR('Exit full screen', 'Keluar layar penuh') : TR('Full screen now', 'Layar penuh sekarang')}</button>`;
+      if (k > 0) { const e = h.indexOf('</div>', k); return h.slice(0, e) + b + h.slice(e); } return h; }; }
+  Dc.addEventListener('fullscreenchange', () => { if (UI.cur === 'pause' || UI.cur === 'settings') try { UI.rerender(); } catch (e) {} }); }
+
+css.textContent += `
+#rbfpsc{position:fixed;right:calc(6px + env(safe-area-inset-right,0px));top:calc(4px + env(safe-area-inset-top,0px));z-index:250;font:9px var(--disp);padding:3px 5px;background:rgba(10,8,18,.75);color:#8ae0a0;pointer-events:none;letter-spacing:.06em}
+#rbfpsc.mid{color:#ffd060}#rbfpsc.bad{color:#ff6a6a}
+.rbps{flex-wrap:wrap;gap:5px}.rbps-h{margin:-2px 0 6px}
+html.rb-pfs,html.rb-pfs body{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
+`;
+/* ---------- 97-admin-config.js ---------- */
+/* =====================================================================
+   GAME CONTROL FROM THE ADMIN PANEL (client side)
+
+   game_config/main   read by every player, written only by admins
+                      (Firestore rules). What it can change:
+                      maintenance, announcement, beta schedule,
+                      gold / EXP / drop / monster HP / monster damage
+                      multipliers, per-monster overrides, quests off,
+                      maps off, event with a one-time reward,
+                      default graphics, egg and forge prices.
+   presence/{uid}     each signed-in player, once a minute: online count.
+   admin_gifts        what an admin sends to one player (gold, EXP,
+                      level, items, removal, reviewer reset). Applied by
+                      that player's game once; the rules let the player
+                      only flip "claimed" from false to true.
+   reviewers/{uid}    Beta Review accounts (written only by admins).
+   bans/{uid}         blocked accounts (written only by admins).
+   bug_reports        filed by signed-in players, read by admins.
+   ===================================================================== */
+const GC = RB.GC = { cfg: {}, ready: false, rev: false, ban: null, gifts: [], un: [] };
+const CKEY2 = 'ds_game_cfg';
+const num = (v, d, lo, hi) => { v = +v; if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
+const MUL = k => { const c = GC.cfg, m = (c.mul && c.mul[k] != null) ? num(c.mul[k], 1, 0, 20) : 1, e = evOn() && c.event.mul && c.event.mul[k] != null ? num(c.event.mul[k], 1, 0, 20) : 1; return m * e; };
+const evOn = () => { const e = GC.cfg.event; if (!e || !e.on) return false; const n = Date.now(); return (!e.start || n >= +e.start) && (!e.end || n <= +e.end); };
+RB.isAdmin = () => !!SHOP.admin;
+RB.isPriv = () => !!SHOP.admin || GC.rev;                                    /* admins and reviewers pass maintenance, closed maps, beta lock */
+GC.mul = MUL; GC.evOn = evOn; GC.apply = c => applyCfg(c);
+try { const c = JSON.parse(localStorage.getItem(CKEY2) || 'null'); if (c && typeof c === 'object') GC.cfg = c; } catch (e) {}
+
+function applyCfg(c) { GC.cfg = c || {}; GC.ready = true; try { localStorage.setItem(CKEY2, JSON.stringify(GC.cfg)); } catch (e) {}
+  questsOff(); prices(); gfxDefault(); gate(); annNotice(); evReward(); try { UI.refreshIf('title'); } catch (e) {} }
+function listenCfg() { if (GC.unC || !CLOUD.db || !CLOUD.m) return; const m = fsm();
+  try { if (m.onSnapshot) GC.unC = m.onSnapshot(dref('game_config', 'main'), s => applyCfg(s.exists() ? s.data() : {}), () => {});
+    else m.getDoc(dref('game_config', 'main')).then(s => applyCfg(s.exists() ? s.data() : {}), () => {}); } catch (e) {} }
+
+/* ---------- multipliers ---------- */
+{ const dl0 = window.dropLoot; window.dropLoot = function (x, y, gold, extra) { return dl0.call(this, x, y, Math.round(gold * MUL('gold')), extra); }; }
+{ const ge0 = window.gainExp; window.gainExp = function (n) { return ge0.call(this, G.state === 'play' ? Math.round(n * MUL('exp')) : n); }; }
+{ const cs1 = window.calcStats; window.calcStats = function (ch) { const r = cs1(ch); try { const d = MUL('drop'); if (d !== 1) { r.wx = r.wx || {}; r.wx.mat = ((r.wx.mat || 0) + 1) * d - 1; } } catch (e) {} return r; }; }
+function scaleFoe(e) { if (!e || e._gc) return e; e._gc = 1; const c = GC.cfg, o = (c.mon && c.mon[e.type]) || {}, h = MUL('mhp') * num(o.hp == null ? 1 : o.hp, 1, .05, 20), d = MUL('mdmg') * num(o.dmg == null ? 1 : o.dmg, 1, 0, 20);
+  if (h !== 1 && e.maxHp) { e.maxHp = Math.max(1, Math.round(e.maxHp * h)); e.hp = e.maxHp; } if (d !== 1 && e.dmg) e.dmg = Math.max(0, Math.round(e.dmg * d)); return e; }
+{ const se0 = window.spawnEnemy; window.spawnEnemy = function () { const e = se0.apply(this, arguments); try { if (!(NET.on && NET.role === 'guest') && !G.pvp) scaleFoe(e); } catch (er) {} return e; }; }
+GC.scaleFoe = scaleFoe;
+/* level maps create their monsters without spawnEnemy, so every new monster is also caught on its first frame */
+{ const st0 = window.step; window.step = function () { try { if (G.enemies && G.enemies.length && !(NET.on && NET.role === 'guest') && !G.pvp) for (const e of G.enemies) if (!e._gc && e.st !== 'dead') scaleFoe(e); } catch (er) {} return st0.apply(this, arguments); }; }
+
+/* ---------- quests switched off: taken out of the list (and so cannot be claimed), put back when switched on ---------- */
+const QOFF = [];
+function questsOff() { const off = new Set((GC.cfg.quests && GC.cfg.quests.off) || []), Q = X.QUEST;
+  for (let i = QOFF.length - 1; i >= 0; i--) if (!off.has(QOFF[i].q.id) && !off.has('cat:' + QOFF[i].q.cat)) { const r = QOFF.splice(i, 1)[0]; Q.splice(Math.min(r.i, Q.length), 0, r.q); }
+  for (let i = Q.length - 1; i >= 0; i--) if (off.has(Q[i].id) || off.has('cat:' + Q[i].cat)) QOFF.push({ i, q: Q.splice(i, 1)[0] }); }
+GC.allQuests = () => X.QUEST.concat(QOFF.map(r => r.q));
+
+/* ---------- prices: eggs and forging (gold) ---------- */
+const EGG0 = {}; for (const k in X.EGG) EGG0[k] = X.EGG[k].cost;
+const RC0 = {};
+function prices() { const p = GC.cfg.price || {}, eg = num(p.egg == null ? 1 : p.egg, 1, .1, 10), fg = num(p.forge == null ? 1 : p.forge, 1, .1, 10);
+  for (const k in X.EGG) X.EGG[k].cost = Math.max(1, Math.round(EGG0[k] * eg));
+  for (const id in X.GEAR) { const g = X.GEAR[id]; if (!g || g.px || g.bian) continue;
+    if (!(id in RC0)) { RC0[id] = g.rc || null; }
+    if (fg === 1) { if (RC0[id]) g.rc = RC0[id]; else delete g.rc; continue; }
+    let base = RC0[id]; if (!base) { const keep = g.rc; delete g.rc; try { base = X.recipeOf(id); } catch (e) { base = null; } if (keep) g.rc = keep; }
+    if (base) g.rc = { gold: Math.max(0, Math.round((base.gold || 0) * fg)), mats: base.mats || {} }; } }
+
+/* ---------- graphics default for players who never picked a preset ---------- */
+function gfxDefault() { const g = GC.cfg.gfx || {}; try { if (g.def && RB.PRESETS[g.def] && SAVE.set.rbPresetUser !== 1) { const k = RB.lowEnd() && g.def !== 'low' ? (g.def === 'high' ? 'medium' : 'low') : g.def; if (RB.presetNow() !== k) RB.applyPreset(k); }
+  if (g.maxFps && (SAVE.set.rbFps || 60) > g.maxFps) { SAVE.set.rbFps = +g.maxFps; RB.applyPerf(); } } catch (e) {} }
+
+/* ---------- closed maps ---------- */
+GC.mapOff = i => { const off = (GC.cfg.maps && GC.cfg.maps.off) || []; return off.includes(i) && !RB.isPriv(); };
+{ const sl1 = window.startLevel; window.startLevel = function (i) { const lock = GC.block();
+    if (lock || GC.mapOff(i)) { const n = STAGES[i] && STAGES[i].name; UI.toast(TR('Not available', 'Tidak tersedia'), lock ? lock : TR(n + ' is closed by the admin for now.', n + ' sedang ditutup admin.')); try { G.state = 'title'; UI.show(STAGES[i] && STAGES[i].w ? 'map' : 'title'); } catch (e) {} return Promise.resolve(); }
+    return sl1.apply(this, arguments); }; }
+
+/* ---------- maintenance, beta-only access, ban: one blocking layer ---------- */
+const fmtD = t => { try { return new Date(+t).toLocaleString(LANG === 'id' ? 'id-ID' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date(+t).toISOString().slice(0, 16); } };
+GC.fmtD = fmtD;
+GC.block = function () { const c = GC.cfg;
+  if (GC.ban) return TR('This account is blocked. ', 'Akun ini diblokir. ') + (GC.ban.why || '');
+  if (RB.isPriv()) return '';
+  if (c.maint && c.maint.on) return (c.maint.msg || TR('The game is under maintenance.', 'Game sedang dalam perbaikan.')) + (c.maint.until ? ' ' + TR('Until ', 'Sampai ') + fmtD(c.maint.until) + '.' : '');
+  const b = c.beta; if (b && b.on && b.only) { const n = Date.now(); if ((!b.start || n >= +b.start) && (!b.end || n <= +b.end)) return TR('Beta Review: only reviewer accounts can play right now.', 'Beta Review: saat ini hanya akun reviewer yang bisa bermain.') + (b.end ? ' ' + TR('Until ', 'Sampai ') + fmtD(b.end) + '.' : ''); }
+  return ''; };
+function gate() { const why = GC.block(); let e = document.getElementById('rbgate');
+  if (!why) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement('div'); e.id = 'rbgate'; document.body.appendChild(e); }
+  e.innerHTML = `<div class="rbg-box">${img(GC.ban ? 'lock' : 'gear', 'hi')}<h3>${GC.ban ? TR('ACCOUNT BLOCKED', 'AKUN DIBLOKIR') : TR('MAINTENANCE', 'PERBAIKAN')}</h3><p>${esc(why)}</p><small>${TR('Your progress is safe.', 'Progresmu aman.')}</small><div class="row">${CLOUD.user ? '' : `<button data-a="acct">${TR('Sign in (reviewer / admin)', 'Login (reviewer / admin)')}</button>`}<button data-a="rbgatere">${TR('Check again', 'Periksa lagi')}</button></div></div>`;
+  if (G.state === 'play') { try { UI.pause(); } catch (er) {} } }
+UIX.rbgatere = function () { GC.refresh().then(gate); };
+setInterval(() => { try { gate(); } catch (e) {} }, 30000);
+
+/* ---------- announcement ---------- */
+function annNotice() { const a = GC.cfg.ann; if (!a || !a.on || !a.text) return; const id = String(a.id || a.text).slice(0, 60); try { const seen = localStorage.getItem('ds_ann_seen'); if (seen === id) return; localStorage.setItem('ds_ann_seen', id); } catch (e) {}
+  setTimeout(() => { try { UI.note('legend', { t: TR('Announcement', 'Pengumuman'), s: String(a.text).slice(0, 220), ic: 'scroll' }); } catch (e) {} }, 1500); }
+GC.annHTML = function () { const c = GC.cfg, a = c.ann, b = c.beta, out = [];
+  if (a && a.on && a.text) out.push(`<div class="rbann ${a.kind === 'warn' ? 'warn' : ''}">${img('scroll', 'fl')}<span>${esc(String(a.text).slice(0, 300))}</span></div>`);
+  if (b && b.on) out.push(`<div class="rbann beta">${img('flag_id', 'fl')}<span><b>BETA REVIEW</b> ${b.start ? fmtD(b.start) : ''}${b.end ? ' – ' + fmtD(b.end) : ''}${b.note ? ' · ' + esc(String(b.note).slice(0, 160)) : ''}</span></div>`);
+  if (evOn()) { const e = c.event; out.push(`<div class="rbann ev">${img('star', 'fl')}<span><b>${esc(String(e.name || 'EVENT').slice(0, 40))}</b>${e.end ? ' · ' + TR('until ', 'sampai ') + fmtD(e.end) : ''}${e.desc ? ' · ' + esc(String(e.desc).slice(0, 140)) : ''}</span></div>`); }
+  return out.length ? `<div class="rbanns">${out.join('')}</div>` : ''; };
+{ const t2 = UI.S.title; UI.S.title = function () { const h = t2.apply(this, arguments), a = GC.annHTML(); return a ? h + a : h; }; }
+
+/* ---------- event reward: once per event per save ---------- */
+function evReward() { if (!evOn()) return; const e = GC.cfg.event, r = e.reward || {}, id = String(e.id || e.name || 'ev'); const S = RS(); S.evc = S.evc || {}; if (S.evc[id]) return; if (!(r.gold > 0 || r.potions > 0 || (r.items && r.items.length))) return;
+  S.evc[id] = Date.now(); const got = giveItems({ gold: r.gold | 0, potions: r.potions | 0, items: r.items || [] }); saveGame();
+  setTimeout(() => { try { UI.note('legend', { t: TR('Event reward', 'Hadiah event') + ': ' + String(e.name || '').slice(0, 30), s: got.join(', '), ic: 'chest' }); } catch (er) {} }, 2500); }
+
+/* ---------- items: one place that knows every kind of item id ---------- */
+function itemKind(id) { if (SWORDS[id]) return 'sword'; if (ARMORS[id]) return 'armor'; if (X.GEAR[id]) return 'gear'; if (X.MAT[id]) return 'mat'; if (/^egg:/.test(id) && X.EGG[id.slice(4)]) return 'egg'; return ''; }
+GC.itemKind = itemKind;
+GC.itemName = id => { const k = itemKind(id); try { return k === 'sword' ? SWORDS[id].n : k === 'armor' ? ARMORS[id].n : k === 'egg' ? TR(...X.EGG[id.slice(4)].n) : X.nameOf(id); } catch (e) { return id; } };
+function giveItems(o) { const out = [];
+  if (o.gold) { SAVE.gold = Math.max(0, (SAVE.gold | 0) + (o.gold | 0)); out.push((o.gold > 0 ? '+' : '') + o.gold + ' gold'); }
+  if (o.setGold != null && o.setGold !== '') { SAVE.gold = Math.max(0, o.setGold | 0); out.push('gold = ' + SAVE.gold); }
+  if (o.potions) { SAVE.potions = Math.max(0, Math.min(99, (SAVE.potions | 0) + (o.potions | 0))); out.push('+' + o.potions + ' ' + TR('potions', 'ramuan')); }
+  if (o.exp > 0) { try { const st = G.state; G.state = 'menu'; gainExp(o.exp | 0); G.state = st; } catch (e) { SAVE.exp += o.exp | 0; } out.push('+' + o.exp + ' EXP'); }
+  if (o.setLvl > 0) { const old = SAVE.lvl | 0, n = Math.max(1, Math.min(200, o.setLvl | 0)); SAVE.lvl = n; SAVE.exp = 0; if (n > old) SAVE.sp = (SAVE.sp | 0) + (n - old); out.push('Lv ' + n); }
+  for (const id of o.items || []) { const k = itemKind(id); if (!k || /^px_/.test(id)) continue;
+    if (k === 'sword') { if (!SAVE.swords.includes(id)) SAVE.swords.push(id); } else if (k === 'armor') { if (!SAVE.armors.includes(id)) SAVE.armors.push(id); }
+    else if (k === 'gear') X.grant(id); else if (k === 'mat') X.give(id, 1); else if (k === 'egg') { const w = X.WS(); w.eggs[id.slice(4)] = (w.eggs[id.slice(4)] | 0) + 1; }
+    out.push(GC.itemName(id)); }
+  for (const id of o.take || []) { const k = itemKind(id); if (!k || /^px_/.test(id)) continue; const w = X.WS();
+    if (k === 'sword' || k === 'armor') { const arr = k === 'sword' ? SAVE.swords : SAVE.armors, i = arr.indexOf(id); if (i >= 0 && arr.length > 1) arr.splice(i, 1); for (const c of ['sam', 'sya']) if (SAVE.eq[c][k] === id) SAVE.eq[c][k] = k === 'sword' ? 'iron' : 'cloth'; }
+    else if (k === 'gear') { delete w.gear[id]; for (const c of ['sam', 'sya']) for (const s in (w.eq[c] || {})) if (w.eq[c][s] === id) delete w.eq[c][s]; }
+    else if (k === 'mat') w.mats[id] = 0;
+    out.push('−' + GC.itemName(id)); }
+  try { X.refreshHeroes(); } catch (e) {} if (G.players) for (const p of G.players) { try { p.refresh(); } catch (e) {} }
+  return out; }
+GC.giveItems = giveItems;
+
+/* ---------- gifts from the admin ---------- */
+function listenGifts() { if (GC.unG) { try { GC.unG(); } catch (e) {} GC.unG = null; } if (!online()) return; const m = fsm(), uid = SHOP.uid();
+  const onSnap = s => { if (SHOP.uid() !== uid) return; const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); GC.gifts = L; for (const g of L) if (!g.claimed) claimGift(g); };
+  try { const q = m.query(cref('admin_gifts'), m.where('uid', '==', uid)); if (m.onSnapshot) GC.unG = m.onSnapshot(q, onSnap, () => {}); else m.getDocs(q).then(onSnap, () => {}); } catch (e) {} }
+const DOING = new Set();
+async function claimGift(g) { if (DOING.has(g.id)) return; DOING.add(g.id); const m = fsm();
+  try { if (g.reset && !GC.rev) return;                                         /* a reset only ever applies to a reviewer account */
+    await m.updateDoc(dref('admin_gifts', g.id), { claimed: true, claimedAt: Date.now() });   /* the rules allow this flip once: the gift cannot be applied twice */
+    if (g.reset) { resetProgress(true); return; }
+    const got = giveItems(g); saveGame();
+    UI.note('legend', { t: TR('From the admin', 'Dari admin'), s: (g.msg ? String(g.msg).slice(0, 80) + ' · ' : '') + (got.join(', ') || TR('message', 'pesan')), ic: 'gift' in IDEF ? 'gift' : 'chest' }); }
+  catch (e) { console.warn('[ADMIN] gift', e); } }
+
+/* ---------- reviewer progress reset (backup kept on this device) ---------- */
+function resetProgress(fromAdmin) { try { localStorage.setItem('ds_reviewer_backup', JSON.stringify({ t: Date.now(), save: SAVE })); } catch (e) {}
+  const keep = SAVE.set, meta = SAVE.meta, shop = SAVE.shop; SAVE = Object.assign(defSave(), { set: keep, meta, shop }); saveGame();
+  try { CLOUD.push && CLOUD.push(true); } catch (e) {} UI.toast(TR('Progress reset', 'Progres direset'), fromAdmin ? TR('Reset by the admin. Reloading…', 'Direset oleh admin. Memuat ulang…') : TR('Reloading…', 'Memuat ulang…')); setTimeout(() => location.reload(), 1600); }
+GC.resetProgress = resetProgress;
+
+/* ---------- presence: online count and reviewer activity ---------- */
+async function beat() { if (!online() || document.hidden) return; const m = fsm(), uid = SHOP.uid();
+  try { await m.setDoc(dref('presence', uid), { t: Date.now(), name: String(CLOUD.user.displayName || 'Player').slice(0, 40), lvl: SAVE.lvl | 0, st: G.lvl && G.state !== 'title' ? G.lvl.i | 0 : -1, scr: String(UI.cur || '').slice(0, 20), rv: !!GC.rev, fps: RB.fps | 0, dev: UI.isTouch ? 'm' : 'd' }); } catch (e) {} }
+setInterval(beat, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
+
+/* ---------- account checks after sign-in ---------- */
+GC.refresh = async function () { if (!CLOUD.db || !CLOUD.m) return; const m = fsm(); listenCfg();
+  try { const s = await m.getDoc(dref('game_config', 'main')); applyCfg(s.exists() ? s.data() : {}); } catch (e) {}
+  if (online()) { const uid = SHOP.uid();
+    try { const r = await m.getDoc(dref('reviewers', uid)); GC.rev = SHOP.uid() === uid && r.exists(); GC.revDoc = GC.rev ? r.data() : null; } catch (e) { GC.rev = false; }
+    try { const b = await m.getDoc(dref('bans', uid)); GC.ban = SHOP.uid() === uid && b.exists() ? b.data() : null; } catch (e) { GC.ban = null; } }
+  else { GC.rev = false; GC.ban = null; }
+  gate(); try { UI.refreshIf('title'); UI.refreshIf('pause'); } catch (e) {} };
+{ const oa = SHOP.onAuth; SHOP.onAuth = async function () { const r = await oa.apply(this, arguments); try { await GC.refresh(); listenGifts(); beat(); } catch (e) { console.warn('[ADMIN] auth', e); } return r; }; }
+RB.adminBoot = function () { listenCfg(); questsOff(); prices(); };
+
+/* ---------- bug reports (any signed-in player) ---------- */
+const BUGCAT = [['crash', 'Game stops / black screen', 'Game berhenti / layar hitam'], ['lag', 'Lag / low FPS', 'Lag / FPS turun'], ['stuck', 'Character stuck / falls through', 'Karakter tersangkut / tembus tanah'], ['combat', 'Combat / enemies', 'Pertarungan / musuh'], ['quest', 'Quest / dialogue / story', 'Quest / dialog / cerita'], ['item', 'Items / inventory / shop', 'Item / inventory / toko'], ['ui', 'Screen / buttons', 'Tampilan / tombol'], ['other', 'Other', 'Lainnya']];
+GC.BUGCAT = BUGCAT;
+UI.S.rbbug = function () { const st = G.lvl ? (STAGES[G.lvl.i] || {}).name || '' : '';
+  return `<div class="panel wide">${hd('info', TR('REPORT A BUG', 'LAPOR BUG'))}${CLOUD.user ? `<label class="px-f">${TR('What kind of problem?', 'Jenis masalah')}<select id="bg_cat">${BUGCAT.map(c => `<option value="${c[0]}">${TR(c[1], c[2])}</option>`).join('')}</select></label>
+    <label class="px-f">${TR('What happened, and what were you doing?', 'Apa yang terjadi, dan apa yang sedang kamu lakukan?')}<textarea id="bg_txt" maxlength="1000" rows="4" class="rbta"></textarea></label>
+    <p class="hint">${TR('Sent automatically: map', 'Terkirim otomatis: map')} ${esc(st || '-')}, FPS ${RB.fps | 0}, ${UI.isTouch ? 'HP' : 'PC'}, ${esc(String(screen.width) + '×' + screen.height)}, ${TR('graphics', 'grafis')} ${RB.presetNow() ? TR(...{ low: ['Low', 'Rendah'], medium: ['Medium', 'Sedang'], high: ['High', 'Tinggi'] }[RB.presetNow()]) : TR('custom', 'kustom')}.</p>
+    <div class="row end"><button class="pri" data-a="rbbugsend">${TR('Send report', 'Kirim laporan')}</button><button data-a="back">${TR('Back', 'Kembali')}</button></div>`
+    : `<p class="hint">${TR('Sign in with Google to send a report, so we can reply and avoid spam.', 'Login Google untuk mengirim laporan, agar kami bisa menindaklanjuti dan mencegah spam.')}</p><div class="row end"><button class="pri" data-a="acct">${TR('Sign in', 'Login')}</button><button data-a="back">${TR('Back', 'Kembali')}</button></div>`}</div>`; };
+UIX.rbbug = function () { this.go('rbbug'); };
+UIX.rbbugsend = async function () { const t = (document.getElementById('bg_txt') || {}).value || '', cat = (document.getElementById('bg_cat') || {}).value || 'other';
+  if (t.trim().length < 8) { UI.toast(TR('Report', 'Laporan'), TR('Describe the problem in a few words first.', 'Tulis dulu masalahnya dalam beberapa kata.')); return; }
+  if (GC.bugT && Date.now() - GC.bugT < 60000) { UI.toast(TR('Report', 'Laporan'), TR('Please wait a minute between reports.', 'Tunggu satu menit di antara laporan.')); return; }
+  const m = fsm(), id = 'BG' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), L = G.lvl;
+  try { await m.setDoc(dref('bug_reports', id), { uid: SHOP.uid(), name: String(CLOUD.user.displayName || 'Player').slice(0, 40), cat, text: t.trim().slice(0, 1000), st: L ? L.i | 0 : -1, stn: L ? String((STAGES[L.i] || {}).name || '').slice(0, 40) : '', fps: RB.fps | 0, dev: (UI.isTouch ? 'HP ' : 'PC ') + screen.width + 'x' + screen.height + ' · ' + String(navigator.userAgent).slice(0, 140), gfx: RB.presetNow() || 'custom', lvl: SAVE.lvl | 0, rv: !!GC.rev, status: 'new', at: m.serverTimestamp() });
+    GC.bugT = Date.now(); UI.toast(TR('Thank you', 'Terima kasih'), TR('Report sent: ', 'Laporan terkirim: ') + id); this.back(); }
+  catch (e) { UI.toast(TR('Report', 'Laporan'), SHOP.err(e)); } };
+
+/* ---------- reviewer mode ---------- */
+UI.S.rbrev = function () { if (!RB.isPriv()) return `<div class="panel wide">${hd('lock', TR('REVIEWER MODE', 'MODE REVIEWER'))}<p class="hint">${TR('Only reviewer and admin accounts.', 'Hanya untuk akun reviewer dan admin.')}</p><div class="row end"><button data-a="back">${TR('Back', 'Kembali')}</button></div></div>`;
+  const maps = []; for (let i = 0; i <= 64; i++) { const s = STAGES[i]; if (!s || i === 8 || i === 9) continue; maps.push(`<option value="${i}">${i >= 10 && i < 60 ? (((i - 10) / 5 | 0) + 1) + '-' + ((i - 10) % 5 + 1) + ' · ' : ''}${esc(s.name || ('#' + i))}</option>`); }
+  const S = RS(), A = S.revAct || {};
+  return `<div class="panel wide rbrev">${hd('star', TR('REVIEWER MODE', 'MODE REVIEWER'), `<span class="px-acc ok">${SHOP.admin ? 'ADMIN' : 'REVIEWER'}</span>`)}
+  <p class="hint">${TR('Test tools. They change only this account.', 'Alat uji. Hanya mengubah akun ini.')}</p>
+  <div class="rb-sub">${TR('Resources', 'Sumber daya')}</div><div class="row"><button data-a="rbrv:gold">+10.000 gold</button><button data-a="rbrv:lvl">+5 level</button><button data-a="rbrv:pot">${TR('Potions full', 'Ramuan penuh')}</button><button data-a="rbrv:gear">${TR('All equipment', 'Semua equipment')}</button><button class="seg ${G.god ? 'on' : ''}" data-a="rbrv:god">${TR('Invincible', 'Kebal')}</button></div>
+  <div class="rb-sub">${TR('Teleport', 'Teleportasi')}</div><div class="row"><select id="rv_map" class="px-pr rbsel">${maps.join('')}</select><button class="pri" data-a="rbrv:tp">${TR('Go', 'Pergi')}</button></div>
+  <div class="rb-sub">${TR('Report and reset', 'Laporan dan reset')}</div><div class="row"><button data-a="rbbug">${TR('Report a bug', 'Lapor bug')}</button><button data-a="rbrv:reset">${TR('Reset my progress', 'Reset progres saya')}</button>${SHOP.admin ? `<button data-a="rbadm">${TR('Admin panel', 'Panel admin')}</button>` : ''}</div>
+  <p class="hint">${TR('This session', 'Sesi ini')}: ${A.tp | 0} ${TR('teleports', 'teleport')}, ${A.bug | 0} ${TR('reports', 'laporan')} · Lv ${SAVE.lvl} · ${SAVE.gold} gold</p>
+  <div class="row end"><button data-a="back">${TR('Back', 'Kembali')}</button></div></div>`; };
+UIX.rbrev = function () { this.go('rbrev'); };
+UIX.rbrv = function (k) { if (!RB.isPriv()) return; const S = RS(), A = S.revAct = S.revAct || {};
+  if (k === 'gold') giveItems({ gold: 10000 });
+  else if (k === 'lvl') giveItems({ setLvl: (SAVE.lvl | 0) + 5 });
+  else if (k === 'pot') SAVE.potions = 9;
+  else if (k === 'gear') { const ids = Object.keys(SWORDS).concat(Object.keys(ARMORS)).filter(id => !/^px_/.test(id)); for (const id in X.GEAR) if (!X.GEAR[id].px && !SWORDS[id] && !ARMORS[id]) ids.push(id); giveItems({ items: ids }); }
+  else if (k === 'god') { G.god = !G.god; }
+  else if (k === 'tp') { const i = +((document.getElementById('rv_map') || {}).value); if (STAGES[i]) { A.tp = (A.tp | 0) + 1; saveGame(); try { G.state = 'title'; } catch (e) {} this.show('hud'); startLevel(i); return; } }
+  else if (k === 'reset') { RB.confirm(TR('Reset ALL progress of this account? A backup is kept on this device.', 'Reset SEMUA progres akun ini? Cadangan disimpan di perangkat ini.'), () => resetProgress(false)); return; }
+  saveGame(); AU.sfx('check'); this.rerender(); };
+{ const bs0 = UIX.rbbugsend; UIX.rbbugsend = async function () { const n0 = GC.bugT; await bs0.apply(this, arguments); if (GC.bugT !== n0) { const S = RS(); S.revAct = S.revAct || {}; S.revAct.bug = (S.revAct.bug | 0) + 1; saveGame(); } }; }
+
+/* ---------- confirmation dialog for dangerous actions ---------- */
+RB.confirm = function (text, ok, okLabel) { const d = document.createElement('div'); d.className = 'rbcf'; d.innerHTML = `<div class="rbcf-box"><p>${esc(text)}</p><div class="row end"><button class="pri bad">${esc(okLabel || TR('Yes, continue', 'Ya, lanjutkan'))}</button><button>${TR('Cancel', 'Batal')}</button></div></div>`;
+  const [y, n] = d.querySelectorAll('button'); y.addEventListener('click', e => { e.stopPropagation(); d.remove(); ok(); }); n.addEventListener('click', e => { e.stopPropagation(); d.remove(); }); document.body.appendChild(d); };
+
+/* ---------- entries: pause menu, title chips ---------- */
+{ const p1 = UI.S.pause; UI.S.pause = function () { const h = p1.apply(this, arguments); const b = `${RB.isPriv() ? `<button data-a="rbrev">${TR('Reviewer mode', 'Mode reviewer')}</button>` : ''}<button data-a="rbbug">${TR('Report a bug', 'Lapor bug')}</button>`, k = h.indexOf('<button data-a="go:settings"'); return k > 0 ? h.slice(0, k) + b + h.slice(k) : h; }; }
+{ const t3 = UI.S.title; UI.S.title = function () { const h = t3.apply(this, arguments); let b = ''; if (SHOP.admin) b += `<button class="lbchip pxchip rbadmchip" data-a="rbadm">${img('crown', 'fl')}${TR('Admin panel', 'Panel admin')}</button>`; else if (GC.rev) b += `<button class="lbchip pxchip rbadmchip" data-a="rbrev">${img('star', 'fl')}${TR('Reviewer mode', 'Mode reviewer')}</button>`; if (!b) return h; const k = h.indexOf('<button class="lbchip'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h + b; }; }
+
+css.textContent += `
+#rbgate{position:fixed;inset:0;z-index:270;display:flex;align-items:center;justify-content:center;background:rgba(8,5,14,.9);padding:16px}
+.rbg-box{max-width:460px;text-align:center;background:#1a1428;border:3px solid #f2b63d;box-shadow:0 0 0 3px #120e1c;padding:16px 18px}.rbg-box h3{margin:6px 0;color:#ffe27a;font:14px var(--disp);letter-spacing:.1em}.rbg-box p{line-height:1.5;margin:.4em 0}.rbg-box small{color:#a898b8}.rbg-box .row{justify-content:center;gap:6px;margin-top:10px}
+.rbanns{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:4px;width:min(92vw,620px);pointer-events:none}
+.rbann{display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(26,20,44,.93);border-left:3px solid #8ad0ff;color:#f0e3c2;font-size:12px;line-height:1.35}.rbann.warn{border-color:#ff6a5a}.rbann.beta{border-color:#d08cff}.rbann.ev{border-color:#ffe27a}.rbann b{color:#ffe27a;margin-right:4px}
+html.shortH .rbanns{bottom:4px;width:min(60vw,520px);left:auto;right:8px;transform:none}html.shortH .rbann{font-size:10px;padding:4px 8px}
+html .lbchip.rbadmchip{top:calc(176px + env(safe-area-inset-top,0px));border-color:#ffe27a;color:#fff3c0}
+html.shortH .lbchip.rbadmchip{top:calc(146px + env(safe-area-inset-top,0px))}
+.rbta{display:block;width:100%;margin-top:3px;padding:7px 8px;background:#120e1c;border:2px solid #3a2e58;color:#fff;font:inherit;font-size:12px;box-sizing:border-box;resize:vertical;user-select:text;-webkit-user-select:text}
+.rbrev .row{flex-wrap:wrap;gap:5px}.rbsel{width:auto!important;max-width:260px}
+.rbcf{position:fixed;inset:0;z-index:99995;background:rgba(8,5,14,.82);display:flex;align-items:center;justify-content:center;padding:16px}.rbcf-box{max-width:420px;background:#1a1428;border:3px solid #ff6a5a;padding:14px 16px}.rbcf-box p{line-height:1.5;margin:0 0 10px}.rbcf .bad{background:#c8322b!important;color:#fff!important}
+`;
+/* ---------- 98-admin-ui.js ---------- */
+/* =====================================================================
+   ADMIN PANEL (Beta Review)
+   Opens only for SHOP.admin (owner account or shop_admins/{uid}); every
+   write is checked again by the Firestore rules, so a modified game client
+   cannot use it. Every change is written together with an admin_log entry
+   in one batch.
+   ===================================================================== */
+const AD = RB.AD = { f: {}, tab: 'sum', sub: 'umum', q: '', sel: '', items: [], take: [], data: {}, busy: false, msg: '', bugF: 'new' };
+const ATAB = [['sum', 'Statistics', 'Statistik', 'trophy'], ['ply', 'Players', 'Pemain', 'helm'], ['cfg', 'Game settings', 'Pengaturan game', 'gear'], ['bug', 'Bug reports', 'Laporan bug', 'info'], ['rev', 'Reviewers', 'Reviewer', 'star'], ['log', 'Activity log', 'Log aktivitas', 'scroll'], ['shop', 'Shop', 'Toko', 'gem']];
+const CSUB = [['umum', 'Maintenance · Announcement · Beta', 'Maintenance · Pengumuman · Beta'], ['game', 'Rates · Monsters · Prices · Graphics', 'Rate · Monster · Harga · Grafis'], ['event', 'Event', 'Event'], ['quest', 'Quests', 'Quest'], ['map', 'Maps', 'Map']];
+const v = id => { const e = document.getElementById(id); return !e ? '' : e.type === 'checkbox' ? e.checked : e.value; };
+const dtIn = t => { if (!t) return ''; const d = new Date(+t), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+const dtOut = s => { const t = s ? +new Date(s) : 0; return isFinite(t) ? t : 0; };
+const ago = t => { t = ms(t); if (!t) return '-'; const s = (Date.now() - t) / 1000; return s < 90 ? TR('just now', 'baru saja') : s < 3600 ? Math.round(s / 60) + TR(' min ago', ' mnt lalu') : s < 86400 ? Math.round(s / 3600) + TR(' h ago', ' jam lalu') : Math.round(s / 86400) + TR(' d ago', ' hari lalu'); };
+const chk = (id, on, label) => `<label class="ad-ck"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${label}</label>`;
+const inp = (id, val, label, o) => { if (AD.f[id] != null) val = AD.f[id]; return `<label class="px-f">${label}<input id="${id}" value="${esc(String(val == null ? '' : val)).replace(/"/g, '&quot;')}"${o || ''} autocomplete="off"></label>`; };
+const keepForm = () => { for (const e of document.querySelectorAll('.rbadm input[id^="ag_"]')) AD.f[e.id] = e.value; };
+const sel = (id, cur, opts, label) => `<label class="px-f">${label}<select id="${id}">${opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(cur) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+const stName = i => { const s = STAGES[i]; if (!s) return '#' + i; return (i >= 10 && i < 60 ? (((i - 10) / 5 | 0) + 1) + '-' + ((i - 10) % 5 + 1) + ' ' : '') + (s.name || '#' + i); };
+
+/* every admin write goes through here: the change and its log line in one batch */
+async function adWrite(ops, act, target, info) { const m = fsm(), b = m.writeBatch(fdb());
+  for (const o of ops) { if (o.del) b.delete(o.ref); else if (o.upd) b.update(o.ref, o.data); else b.set(o.ref, o.data, o.merge ? { merge: true } : undefined); }
+  const id = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  b.set(dref('admin_log', id), { by: SHOP.uid(), byName: String((CLOUD.user && CLOUD.user.displayName) || '').slice(0, 40), act: String(act).slice(0, 40), target: String(target || '').slice(0, 80), info: String(info || '').slice(0, 300), at: m.serverTimestamp() });
+  await b.commit(); }
+AD.write = adWrite;
+async function abusy(f, ok) { if (AD.busy) return; AD.busy = true; AD.msg = ''; try { await f(); if (ok) UI.toast('Admin', ok); } catch (e) { console.warn('[ADMIN]', e); AD.msg = e && e.message && !e.code ? e.message : SHOP.err(e); UI.toast('Admin', AD.msg); } AD.busy = false; if (UI.cur === 'rbadm') UI.rerender(); }
+
+/* ---------- data loading ---------- */
+const LOAD = {
+  async board() { const m = fsm(), s = await m.getDocs(m.query(cref('board'), m.orderBy('upd', 'desc'), m.limit(500))); const L = []; s.forEach(d => L.push(Object.assign({ uid: d.id }, d.data()))); AD.data.board = L; },
+  async pres() { const m = fsm(), s = await m.getDocs(m.query(cref('presence'), m.where('t', '>', Date.now() - 24 * 3600e3))); const L = []; s.forEach(d => L.push(Object.assign({ uid: d.id }, d.data()))); AD.data.pres = L; },
+  async bugs() { const m = fsm(), s = await m.getDocs(m.query(cref('bug_reports'), m.orderBy('at', 'desc'), m.limit(200))); const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); AD.data.bugs = L; },
+  async log() { const m = fsm(), s = await m.getDocs(m.query(cref('admin_log'), m.orderBy('at', 'desc'), m.limit(200))); const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); AD.data.log = L; },
+  async rev() { const m = fsm(), s = await m.getDocs(cref('reviewers')); const L = []; s.forEach(d => L.push(Object.assign({ uid: d.id }, d.data()))); AD.data.rev = L; },
+  async bans() { const m = fsm(), s = await m.getDocs(cref('bans')); const L = []; s.forEach(d => L.push(Object.assign({ uid: d.id }, d.data()))); AD.data.bans = L; },
+  async cfg() { const s = await fsm().getDoc(dref('game_config', 'main')); AD.data.cfg = s.exists() ? s.data() : {}; }
+};
+const NEED = { sum: ['board', 'pres', 'bugs', 'rev'], ply: ['board', 'pres', 'rev', 'bans'], cfg: ['cfg'], bug: ['bugs'], rev: ['rev', 'pres', 'board', 'bugs'], log: ['log'], shop: [] };
+async function load(tab, force) { AD.loading = true; if (UI.cur === 'rbadm') UI.rerender(); const errs = [];
+  for (const k of NEED[tab] || []) if (force || !AD.data[k]) { try { await LOAD[k](); } catch (e) { errs.push(k + ': ' + SHOP.err(e)); } }
+  AD.loading = false; AD.lerr = errs.join(' · '); if (UI.cur === 'rbadm') UI.rerender(); }
+const online2 = () => (AD.data.pres || []).filter(p => Date.now() - (p.t || 0) < 150000);
+
+/* ---------- tabs ---------- */
+function tSum() { const B = AD.data.board || [], P = AD.data.pres || [], on = online2(), now = Date.now(), d1 = B.filter(r => now - (r.upd || 0) < 864e5).length, d7 = B.filter(r => now - (r.upd || 0) < 7 * 864e5).length, bugs = AD.data.bugs || [], open = bugs.filter(b => b.status !== 'done').length;
+  const box = (n, l, c) => `<div class="px-kpi ${c || ''}"><b>${n}</b><small>${l}</small></div>`;
+  const bucket = [[1, 9], [10, 19], [20, 29], [30, 49], [50, 999]].map(([a, b]) => [a + (b > 900 ? '+' : '–' + b), B.filter(r => (r.lvl | 0) >= a && (r.lvl | 0) <= b).length]), mx = Math.max(1, ...bucket.map(x => x[1]));
+  const byStage = {}; for (const p of on) { const k = p.st >= 0 ? stName(p.st) : TR('menus', 'menu'); byStage[k] = (byStage[k] || 0) + 1; }
+  const fpsL = on.filter(p => p.fps > 0), fpsAvg = fpsL.length ? Math.round(fpsL.reduce((a, p) => a + p.fps, 0) / fpsL.length) : 0, lowF = fpsL.filter(p => p.fps < 28).length;
+  const S = SHOP.orders && SHOP.orders.length ? SHOP.stats(SHOP.orders) : null;
+  return `<div class="px-kpis">${box(on.length, TR('Online now', 'Online sekarang'), 'ok')}${box(P.length, TR('Played in 24 h', 'Bermain 24 jam'))}${box(B.length, TR('Players (leaderboard)', 'Pemain (papan peringkat)'))}${box(d1 + ' / ' + d7, TR('Active 1 d / 7 d', 'Aktif 1 hari / 7 hari'))}${box(open, TR('Open bug reports', 'Laporan bug terbuka'), open ? 'bad' : '')}${box((AD.data.rev || []).length, TR('Reviewers', 'Reviewer'))}${box(fpsAvg ? fpsAvg + ' FPS' : '-', TR('Average FPS online', 'Rata-rata FPS online') + (lowF ? ' · ' + lowF + ' < 28' : ''), lowF ? 'wait' : '')}${S ? box(rupiah(S.sum), TR('Shop revenue', 'Pendapatan toko'), 'gold') : ''}</div>
+  <div class="rb-sub">${TR('Player levels', 'Level pemain')}</div>${bucket.map(([l, n]) => `<div class="ad-bar"><span>Lv ${l}</span><i style="width:${Math.round(n / mx * 100)}%"></i><b>${n}</b></div>`).join('')}
+  <div class="rb-sub">${TR('Where online players are', 'Posisi pemain online')}</div>${Object.keys(byStage).length ? Object.entries(byStage).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `<div class="px-arow"><div class="tx"><b>${esc(k)}</b></div><b>${n}</b></div>`).join('') : `<p class="hint">${TR('Nobody online.', 'Tidak ada yang online.')}</p>`}
+  <p class="hint">${TR('Online = active in the last 2½ minutes. Players appear here after signing in with this version.', 'Online = aktif dalam 2½ menit terakhir. Pemain muncul setelah login dengan versi ini.')}</p>`; }
+
+function itemOpts() { const L = []; for (const id in SWORDS) if (!/^px_/.test(id)) L.push([id, '⚔ ' + SWORDS[id].n]); for (const id in ARMORS) if (!/^px_/.test(id)) L.push([id, '🛡 ' + ARMORS[id].n]);
+  for (const id in X.GEAR) { const g = X.GEAR[id]; if (!g || g.px || SWORDS[id] || ARMORS[id]) continue; L.push([id, '◆ ' + GC.itemName(id)]); } for (const k in X.EGG) L.push(['egg:' + k, '🥚 ' + TR(...X.EGG[k].n)]); return L; }
+function tPly() { if (AD.sel) return plyDetail(AD.sel); const q = AD.q.toLowerCase(), B = (AD.data.board || []).filter(r => !q || String(r.name || '').toLowerCase().includes(q) || r.uid.toLowerCase().startsWith(q)), on = new Set(online2().map(p => p.uid)), rv = new Set((AD.data.rev || []).map(r => r.uid)), bn = new Set((AD.data.bans || []).map(r => r.uid));
+  return `<div class="row"><input id="ad_q" class="px-pr ad-q" placeholder="${TR('name or account ID', 'nama atau ID akun')}" value="${esc(AD.q)}"><button data-a="rbadq">${TR('Search', 'Cari')}</button><button data-a="rbadre">${TR('Refresh', 'Muat ulang')}</button></div>
+  <p class="hint">${B.length} ${TR('players', 'pemain')} · ${TR('from the leaderboard (players who signed in and played)', 'dari papan peringkat (pemain yang login dan bermain)')}</p>
+  ${B.slice(0, 150).map(r => `<button class="px-arow ad-row" data-a="rbadsel:${r.uid}"><div class="tx"><b>${on.has(r.uid) ? '<i class="ad-dot"></i>' : ''}${esc(String(r.name || '?').slice(0, 24))}${rv.has(r.uid) ? ' · <span class="ad-tag rv">REVIEWER</span>' : ''}${bn.has(r.uid) ? ' · <span class="ad-tag bn">' + TR('BLOCKED', 'DIBLOKIR') + '</span>' : ''}</b><small>Lv ${r.lvl | 0} · ${TR('bosses', 'boss')} ${r.boss | 0} · ${TR('played', 'main')} ${Math.round((r.play | 0) / 60)} ${TR('h', 'jam')} · ${ago(r.upd)} · <code>${esc(r.uid.slice(0, 12))}…</code></small></div></button>`).join('')}`; }
+function plyDetail(uid) { const r = (AD.data.board || []).find(x => x.uid === uid) || { uid }, p = (AD.data.pres || []).find(x => x.uid === uid), rv = (AD.data.rev || []).find(x => x.uid === uid), bn = (AD.data.bans || []).find(x => x.uid === uid), sv = AD.data['save_' + uid], gifts = AD.data['gifts_' + uid] || [];
+  const opts = itemOpts(), chips = (arr, k) => arr.map((id, i) => `<span class="ad-chip">${esc(GC.itemName(id))}<button data-a="rbadrm:${k}:${i}">×</button></span>`).join('') || `<small class="hint">${TR('none', 'tidak ada')}</small>`;
+  let sum = ''; if (sv) { sum = sv.err ? `<p class="hint px-err">${esc(sv.err)}</p>` : `<p class="hint">${TR('Cloud save', 'Save cloud')}: Lv ${sv.lvl} · ${sv.gold} gold · ${sv.sw} ${TR('swords', 'pedang')} · ${sv.ar} ${TR('armors', 'zirah')} · ${sv.maps}/50 map · ${TR('updated', 'diperbarui')} ${ago(sv.t)}</p>`; }
+  return `<div class="row"><button data-a="rbadsel:">← ${TR('All players', 'Semua pemain')}</button></div>
+  <h3 class="ad-h">${esc(String(r.name || '?'))} ${rv ? '<span class="ad-tag rv">REVIEWER</span>' : ''} ${bn ? '<span class="ad-tag bn">' + TR('BLOCKED', 'DIBLOKIR') + '</span>' : ''}</h3>
+  <p class="hint"><code>${esc(uid)}</code> <button class="px-mini" data-a="pxcopy:${esc(uid)}">${TR('copy', 'salin')}</button><br>Lv ${r.lvl | 0} · ${TR('bosses', 'boss')} ${r.boss | 0} · PvP ${r.pvpW | 0}W/${r.pvpL | 0}L · ${TR('achievements', 'pencapaian')} ${r.ach | 0} · ${TR('last seen', 'terakhir aktif')} ${ago(p ? p.t : r.upd)}${p && Date.now() - p.t < 150000 ? ' · <b class="ad-on">ONLINE</b> ' + esc(p.st >= 0 ? stName(p.st) : TR('in menus', 'di menu')) + (p.fps ? ' · ' + p.fps + ' FPS' : '') : ''}${bn && bn.why ? '<br>' + TR('Reason', 'Alasan') + ': ' + esc(bn.why) : ''}</p>
+  ${sum || `<div class="row"><button data-a="rbadsave:${uid}">${TR('Read cloud save', 'Baca save cloud')}</button></div>`}
+  <div class="rb-sub">${TR('Send to this player', 'Kirim ke pemain ini')}</div>
+  <div class="px-vf"><div class="row">${inp('ag_gold', '', TR('Gold + / −', 'Gold + / −'), ' inputmode="numeric"')}${inp('ag_setg', '', TR('Set gold to', 'Atur gold menjadi'), ' inputmode="numeric"')}${inp('ag_exp', '', 'EXP +', ' inputmode="numeric"')}${inp('ag_lvl', '', TR('Set level', 'Atur level'), ' inputmode="numeric"')}${inp('ag_pot', '', TR('Potions +', 'Ramuan +'), ' inputmode="numeric"')}</div>
+  <div class="row">${sel('ag_item', '', opts, TR('Item', 'Item'))}<button data-a="rbadadd:items">${TR('Give', 'Beri')}</button><button data-a="rbadadd:take">${TR('Take away', 'Ambil')}</button></div>
+  <p class="hint">${TR('Give', 'Beri')}: ${chips(AD.items, 'items')}</p><p class="hint">${TR('Take away', 'Ambil')}: ${chips(AD.take, 'take')}</p>
+  ${inp('ag_msg', '', TR('Message shown to the player (optional)', 'Pesan untuk pemain (opsional)'), ' maxlength="80"')}
+  <div class="row"><button class="pri" data-a="rbadgift:${uid}"${AD.busy ? ' disabled' : ''}>${TR('Send', 'Kirim')}</button></div>
+  <p class="hint">${TR('Applied by the player\'s game the next time it is online, exactly once. Premium shop items are managed in Shop.', 'Diterapkan oleh game pemain saat berikutnya online, tepat satu kali. Item toko premium dikelola di tab Toko.')}</p></div>
+  <div class="rb-sub">${TR('Account', 'Akun')}</div><div class="row ad-acts"><button data-a="rbadrev:${uid}">${rv ? TR('Remove reviewer', 'Cabut reviewer') : TR('Make reviewer', 'Jadikan reviewer')}</button>${rv ? `<button data-a="rbadreset:${uid}">${TR('Reset progress', 'Reset progres')}</button>` : ''}<button data-a="rbadban:${uid}">${bn ? TR('Unblock', 'Buka blokir') : TR('Block', 'Blokir')}</button><button data-a="rbadunboard:${uid}">${TR('Remove from leaderboard', 'Hapus dari papan peringkat')}</button></div>
+  ${bn ? '' : inp('ag_why', '', TR('Reason for blocking (shown to the player)', 'Alasan blokir (ditampilkan ke pemain)'), ' maxlength="120"')}
+  <div class="rb-sub">${TR('Sent before', 'Riwayat kiriman')}</div>${gifts.length ? gifts.map(g => `<div class="px-arow"><div class="tx"><small>${ago(g.at)} · ${g.claimed ? TR('received', 'diterima') : TR('waiting', 'menunggu')} · ${esc(giftText(g))}</small></div></div>`).join('') : `<p class="hint">${TR('Nothing yet.', 'Belum ada.')}</p>`}`; }
+const giftText = g => [g.gold ? (g.gold > 0 ? '+' : '') + g.gold + ' gold' : '', g.setGold != null ? 'gold=' + g.setGold : '', g.exp ? '+' + g.exp + ' EXP' : '', g.setLvl ? 'Lv ' + g.setLvl : '', g.potions ? '+' + g.potions + ' ' + TR('potions', 'ramuan') : '', (g.items || []).map(GC.itemName).join(', '), (g.take || []).length ? '−' + g.take.map(GC.itemName).join(', ') : '', g.reset ? 'RESET' : '', g.msg ? '"' + g.msg + '"' : ''].filter(Boolean).join(' · ');
+
+function tCfg() { const c = AD.data.cfg || {}, s = AD.sub; let h = `<div class="row px-tabs">${CSUB.map(x => `<button class="seg ${s === x[0] ? 'on' : ''}" data-a="rbadsub:${x[0]}">${TR(x[1], x[2])}</button>`).join('')}</div><div class="px-vf">`;
+  if (s === 'umum') { const M = c.maint || {}, A = c.ann || {}, B = c.beta || {};
+    h += `<div class="rb-sub">Maintenance</div>${chk('cf_mon', M.on, TR('Maintenance on (players cannot play; admins and reviewers can)', 'Maintenance aktif (pemain tidak bisa bermain; admin dan reviewer tetap bisa)'))}${inp('cf_mmsg', M.msg, TR('Message', 'Pesan'), ' maxlength="200"')}${inp('cf_muntil', dtIn(M.until), TR('Until (optional)', 'Sampai (opsional)'), ' type="datetime-local"')}
+    <div class="rb-sub">${TR('Announcement', 'Pengumuman')}</div>${chk('cf_aon', A.on, TR('Show on the title screen and once as a notice', 'Tampilkan di layar judul dan sekali sebagai pemberitahuan'))}${inp('cf_atxt', A.text, TR('Text', 'Teks'), ' maxlength="300"')}${sel('cf_akind', A.kind || 'info', [['info', 'Info'], ['warn', TR('Warning', 'Peringatan')]], TR('Type', 'Jenis'))}
+    <div class="rb-sub">${TR('Beta Review schedule', 'Jadwal Beta Review')}</div>${chk('cf_bon', B.on, TR('Show the schedule', 'Tampilkan jadwal'))}${chk('cf_bonly', B.only, TR('During the schedule only reviewers and admins can play', 'Selama jadwal hanya reviewer dan admin yang bisa bermain'))}<div class="row">${inp('cf_bs', dtIn(B.start), TR('Start', 'Mulai'), ' type="datetime-local"')}${inp('cf_be', dtIn(B.end), TR('End', 'Selesai'), ' type="datetime-local"')}</div>${inp('cf_bnote', B.note, TR('Note', 'Catatan'), ' maxlength="160"')}`; }
+  else if (s === 'game') { const U = c.mul || {}, P = c.price || {}, F = c.gfx || {}, mon = c.mon || {};
+    h += `<div class="rb-sub">${TR('Rates (1 = normal)', 'Rate (1 = normal)')}</div><div class="row">${[['gold', 'Gold'], ['exp', 'EXP'], ['drop', TR('Item drop', 'Drop item')], ['mhp', TR('Monster HP', 'HP monster')], ['mdmg', TR('Monster damage', 'Damage monster')]].map(([k, l]) => inp('cf_m_' + k, U[k] == null ? 1 : U[k], l, ' inputmode="decimal"')).join('')}</div>
+    <p class="hint">${TR('Monster HP and damage together are the difficulty. They apply to monsters spawned after the change.', 'HP dan damage monster bersama-sama menjadi tingkat kesulitan. Berlaku untuk monster yang muncul setelah perubahan.')}</p>
+    <div class="rb-sub">${TR('One monster', 'Monster tertentu')}</div><div class="row">${sel('cf_mt', '', Object.keys(ENEMY).sort().map(k => [k, (ENEMY[k].n || ENEMY[k].name || k) + ' (' + k + ')']), TR('Monster', 'Monster'))}${inp('cf_mth', 1, 'HP ×', ' inputmode="decimal"')}${inp('cf_mtd', 1, 'Damage ×', ' inputmode="decimal"')}<button data-a="rbadmon">${TR('Add / change', 'Tambah / ubah')}</button></div>
+    ${Object.keys(mon).map(k => `<span class="ad-chip">${esc(k)} HP×${mon[k].hp} DMG×${mon[k].dmg}<button data-a="rbadmonrm:${k}">×</button></span>`).join('') || `<p class="hint">${TR('No overrides.', 'Belum ada pengaturan khusus.')}</p>`}
+    <div class="rb-sub">${TR('Prices (1 = normal)', 'Harga (1 = normal)')}</div><div class="row">${inp('cf_p_egg', P.egg == null ? 1 : P.egg, TR('Pet eggs (gold)', 'Telur pet (gold)'), ' inputmode="decimal"')}${inp('cf_p_forge', P.forge == null ? 1 : P.forge, TR('Forging equipment (gold)', 'Tempa equipment (gold)'), ' inputmode="decimal"')}</div><p class="hint">${TR('Premium (rupiah) prices for swords, armor, helmets and pets: Shop tab.', 'Harga premium (rupiah) pedang, zirah, helm dan pet: tab Toko.')}</p>
+    <div class="rb-sub">${TR('Graphics', 'Grafis')}</div><div class="row">${sel('cf_gdef', F.def || '', [['', TR('Leave to player', 'Biarkan pemain')], ['low', TR('Low', 'Rendah')], ['medium', TR('Medium', 'Sedang')], ['high', TR('High', 'Tinggi')]], TR('Default for players who never chose', 'Bawaan untuk pemain yang belum memilih'))}${sel('cf_gfps', F.maxFps || 0, [[0, TR('No limit', 'Tanpa batas')], [45, '45'], [30, '30']], TR('Maximum FPS for everyone', 'FPS maksimum untuk semua'))}</div>`; }
+  else if (s === 'event') { const E = c.event || {}, R = E.reward || {}, EM = E.mul || {};
+    h += `${chk('cf_eon', E.on, TR('Event on', 'Event aktif'))}<div class="row">${inp('cf_en', E.name, TR('Name', 'Nama'), ' maxlength="40"')}${inp('cf_es', dtIn(E.start), TR('Start', 'Mulai'), ' type="datetime-local"')}${inp('cf_ee', dtIn(E.end), TR('End', 'Selesai'), ' type="datetime-local"')}</div>${inp('cf_ed', E.desc, TR('Description', 'Deskripsi'), ' maxlength="140"')}
+    <div class="rb-sub">${TR('Extra rates during the event', 'Rate tambahan selama event')}</div><div class="row">${[['gold', 'Gold'], ['exp', 'EXP'], ['drop', TR('Item drop', 'Drop item')]].map(([k, l]) => inp('cf_em_' + k, EM[k] == null ? 1 : EM[k], l + ' ×', ' inputmode="decimal"')).join('')}</div>
+    <div class="rb-sub">${TR('Reward, once per player', 'Hadiah, sekali per pemain')}</div><div class="row">${inp('cf_erg', R.gold || 0, 'Gold', ' inputmode="numeric"')}${inp('cf_erp', R.potions || 0, TR('Potions', 'Ramuan'), ' inputmode="numeric"')}</div>${inp('cf_eri', (R.items || []).join(', '), TR('Item IDs, comma separated (see the item list under Players)', 'ID item, dipisah koma (lihat daftar item di tab Pemain)'), ' maxlength="300"')}`; }
+  else if (s === 'quest') { const off = new Set((c.quests && c.quests.off) || []), byC = {}; for (const q of GC.allQuests()) (byC[q.cat] = byC[q.cat] || []).push(q);
+    h += `<p class="hint">${TR('Ticked = switched off: hidden from the quest list and cannot be claimed. Daily and weekly quests are not affected.', 'Dicentang = dimatikan: hilang dari daftar quest dan tidak bisa diklaim. Quest harian dan mingguan tidak terpengaruh.')}</p>`;
+    for (const cat in byC) h += `<div class="rb-sub">${chk('cq_cat_' + cat, off.has('cat:' + cat), TR('All of ', 'Semua ') + esc(cat))}</div><div class="ad-grid">${byC[cat].map(q => chk('cq_' + q.id, off.has(q.id), esc(TR(q.tx[0], q.tx[1])).slice(0, 60))).join('')}</div>`; }
+  else if (s === 'map') { const off = new Set((c.maps && c.maps.off) || []), ids = []; for (let i = 0; i <= 64; i++) if (STAGES[i]) ids.push(i);
+    h += `<p class="hint">${TR('Ticked = closed for players. Admins and reviewers can still enter. All 50 maps stay in the game.', 'Dicentang = ditutup untuk pemain. Admin dan reviewer tetap bisa masuk. Ke-50 map tetap ada di game.')}</p><div class="ad-grid">${ids.map(i => chk('cm_' + i, off.has(i), esc(stName(i)))).join('')}</div>`; }
+  h += `${AD.msg ? `<p class="hint px-err">${esc(AD.msg)}</p>` : ''}<div class="row end"><button class="pri" data-a="rbadcfg"${AD.busy ? ' disabled' : ''}>${TR('Save changes', 'Simpan perubahan')}</button></div></div>`; return h; }
+function readCfg(c) { const s = AD.sub, o = JSON.parse(JSON.stringify(c || {})), n = (id, d, lo, hi) => { const x = parseFloat(String(v(id)).replace(',', '.')); return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; }, ids = t => String(t || '').split(/[\s,]+/).filter(x => x && GC.itemKind(x) && !/^px_/.test(x)).slice(0, 20);
+  if (s === 'umum') { o.maint = { on: !!v('cf_mon'), msg: String(v('cf_mmsg')).slice(0, 200), until: dtOut(v('cf_muntil')) };
+    const old = o.ann || {}, text = String(v('cf_atxt')).slice(0, 300); o.ann = { on: !!v('cf_aon'), text, kind: v('cf_akind') === 'warn' ? 'warn' : 'info', id: text !== old.text || !old.id ? Date.now().toString(36) : old.id };
+    o.beta = { on: !!v('cf_bon'), only: !!v('cf_bonly'), start: dtOut(v('cf_bs')), end: dtOut(v('cf_be')), note: String(v('cf_bnote')).slice(0, 160) }; }
+  else if (s === 'game') { o.mul = {}; for (const k of ['gold', 'exp', 'drop', 'mhp', 'mdmg']) o.mul[k] = n('cf_m_' + k, 1, k === 'mdmg' ? 0 : .05, 20);
+    o.price = { egg: n('cf_p_egg', 1, .1, 10), forge: n('cf_p_forge', 1, .1, 10) }; o.gfx = { def: ['low', 'medium', 'high'].includes(v('cf_gdef')) ? v('cf_gdef') : '', maxFps: [30, 45].includes(+v('cf_gfps')) ? +v('cf_gfps') : 0 }; }
+  else if (s === 'event') { const old = o.event || {}; o.event = { on: !!v('cf_eon'), name: String(v('cf_en')).slice(0, 40), desc: String(v('cf_ed')).slice(0, 140), start: dtOut(v('cf_es')), end: dtOut(v('cf_ee')), mul: { gold: n('cf_em_gold', 1, .1, 10), exp: n('cf_em_exp', 1, .1, 10), drop: n('cf_em_drop', 1, .1, 10) }, reward: { gold: Math.round(n('cf_erg', 0, 0, 1e6)), potions: Math.round(n('cf_erp', 0, 0, 9)), items: ids(v('cf_eri')) } };
+    o.event.id = old.id && old.name === o.event.name && old.start === o.event.start ? old.id : 'E' + Date.now().toString(36); }
+  else if (s === 'quest') { const off = []; const cats = new Set(GC.allQuests().map(q => q.cat)); for (const c2 of cats) if (v('cq_cat_' + c2)) off.push('cat:' + c2); for (const q of GC.allQuests()) if (v('cq_' + q.id)) off.push(q.id); o.quests = { off }; }
+  else if (s === 'map') { const off = []; for (let i = 0; i <= 64; i++) if (STAGES[i] && v('cm_' + i)) off.push(i); o.maps = { off }; }
+  return o; }
+
+function tBug() { const f = AD.bugF, L = (AD.data.bugs || []).filter(b => f === 'all' || (f === 'new' ? b.status === 'new' : f === 'doing' ? b.status === 'doing' : b.status === 'done')), cat = Object.fromEntries(GC.BUGCAT.map(c => [c[0], TR(c[1], c[2])]));
+  return `<div class="row px-tabs">${[['new', TR('New', 'Baru')], ['doing', TR('In progress', 'Diproses')], ['done', TR('Done', 'Selesai')], ['all', TR('All', 'Semua')]].map(x => `<button class="seg ${f === x[0] ? 'on' : ''}" data-a="rbadbf:${x[0]}">${x[1]} (${(AD.data.bugs || []).filter(b => x[0] === 'all' || b.status === x[0]).length})</button>`).join('')}<button data-a="rbadre">${TR('Refresh', 'Muat ulang')}</button></div>
+  ${L.length ? L.map(b => `<div class="px-arow"><div class="tx"><b>${esc(cat[b.cat] || b.cat)} · ${esc(b.stn || TR('menu', 'menu'))}${b.rv ? ' · <span class="ad-tag rv">REVIEWER</span>' : ''}</b><p class="ad-txt">${esc(b.text)}</p><small><code>${esc(b.id)}</code> · ${esc(b.name || '?')} · Lv ${b.lvl | 0} · ${b.fps | 0} FPS · ${esc(b.gfx || '')} · ${when(b.at)}<br>${esc(b.dev || '')}${b.note ? '<br>' + TR('Note', 'Catatan') + ': ' + esc(b.note) : ''}</small></div><div class="acts">${b.status !== 'doing' ? `<button data-a="rbadbs:${b.id}:doing">${TR('In progress', 'Diproses')}</button>` : ''}${b.status !== 'done' ? `<button class="pri" data-a="rbadbs:${b.id}:done">${TR('Done', 'Selesai')}</button>` : `<button data-a="rbadbs:${b.id}:new">${TR('Reopen', 'Buka lagi')}</button>`}</div></div>`).join('') : `<p class="hint">${TR('No reports in this list.', 'Tidak ada laporan di daftar ini.')}</p>`}`; }
+
+function tRev() { const R = AD.data.rev || [], P = AD.data.pres || [], B = AD.data.board || [], bugs = AD.data.bugs || [];
+  return `<p class="hint">${TR('Reviewers can play during maintenance and in closed maps, and get the reviewer tools (gold, equipment, teleport, own reset, bug report).', 'Reviewer bisa bermain saat maintenance dan di map yang ditutup, serta mendapat alat reviewer (gold, equipment, teleport, reset sendiri, lapor bug).')}</p>
+  <div class="px-vf"><div class="row">${inp('rv_uid', '', TR('Account ID (28 characters)', 'ID akun (28 karakter)'), ' maxlength="40"')}${inp('rv_name', '', TR('Name / note', 'Nama / catatan'), ' maxlength="40"')}<button class="pri" data-a="rbadrevadd">${TR('Add reviewer', 'Tambah reviewer')}</button></div><p class="hint">${TR('The player finds the ID under Premium Shop → My purchases.', 'Pemain menemukan ID di Toko Premium → Riwayat pembelian.')}</p></div>
+  ${R.length ? R.map(r => { const p = P.find(x => x.uid === r.uid), b = B.find(x => x.uid === r.uid), n = bugs.filter(x => x.uid === r.uid).length;
+    return `<div class="px-arow"><div class="tx"><b>${esc(r.name || (b && b.name) || '?')}</b><small><code>${esc(r.uid)}</code><br>${TR('last active', 'terakhir aktif')} ${ago(p ? p.t : b && b.upd)}${p && Date.now() - p.t < 150000 ? ' · <b class="ad-on">ONLINE</b> ' + esc(p.st >= 0 ? stName(p.st) : 'menu') : ''} · Lv ${(b && b.lvl) | 0} · ${n} ${TR('reports', 'laporan')} · ${TR('since', 'sejak')} ${when(r.at)}</small></div><div class="acts"><button data-a="rbadsel2:${r.uid}">${TR('Open', 'Buka')}</button><button data-a="rbadrev:${r.uid}">${TR('Remove', 'Cabut')}</button></div></div>`; }).join('') : `<p class="hint">${TR('No reviewers yet.', 'Belum ada reviewer.')}</p>`}`; }
+
+function tLog() { const L = AD.data.log || []; return `<div class="row"><button data-a="rbadre">${TR('Refresh', 'Muat ulang')}</button></div>${L.length ? L.map(l => `<div class="px-arow"><div class="tx"><b>${esc(l.act)}</b><small>${when(l.at)} · ${esc(l.byName || String(l.by || '').slice(0, 10))}${l.target ? ' · ' + esc(l.target) : ''}${l.info ? '<br>' + esc(l.info) : ''}</small></div></div>`).join('') : `<p class="hint">${TR('No entries yet.', 'Belum ada catatan.')}</p>`}<p class="hint">${TR('Entries cannot be edited or deleted, also not by admins.', 'Catatan tidak bisa diubah atau dihapus, termasuk oleh admin.')}</p>`; }
+
+UI.S.rbadm = function () { if (!SHOP.admin) return `<div class="panel wide">${hd('lock', 'Admin')}<p class="hint">${TR('This account is not an administrator.', 'Akun ini bukan administrator.')}</p><div class="row end"><button data-a="back">${TR('Back', 'Kembali')}</button></div></div>`;
+  const f = { sum: tSum, ply: tPly, cfg: tCfg, bug: tBug, rev: tRev, log: tLog, shop: () => `<p class="hint">${TR('Orders, payment checks, rupiah prices and premium items.', 'Pesanan, verifikasi pembayaran, harga rupiah dan item premium.')}</p><div class="row"><button class="pri" data-a="pxadmin:ord">${TR('Open shop admin', 'Buka admin toko')}</button></div>` }[AD.tab] || tSum;
+  let body = ''; try { body = f(); } catch (e) { console.error('[ADMIN] ui', e); body = `<p class="hint px-err">${esc(String(e))}</p>`; }
+  const open = (AD.data.bugs || []).filter(b => b.status === 'new').length;
+  return `<div class="panel wide pxs rbadm">${hd('crown', TR('ADMIN PANEL', 'PANEL ADMIN'), `<span class="px-acc ok">${esc(CLOUD.name ? CLOUD.name() : '')}</span>`)}<div class="row px-tabs">${ATAB.map(t => `<button class="seg ${AD.tab === t[0] ? 'on' : ''}" data-a="rbadm:${t[0]}">${img(t[3], 'px-ti')}${TR(t[1], t[2])}${t[0] === 'bug' && open ? `<i class="wbd">${open}</i>` : ''}</button>`).join('')}</div>
+  <div class="px-abody">${AD.loading ? `<p class="hint">${TR('Loading…', 'Memuat…')}</p>` : body}${AD.lerr ? `<p class="hint px-err">${esc(AD.lerr)}</p>` : ''}</div><div class="row end"><button data-a="rbrev">${TR('Reviewer tools', 'Alat reviewer')}</button><button data-a="back">${TR('Back', 'Kembali')}</button></div></div>`; };
+
+/* ---------- actions ---------- */
+Object.assign(UIX, {
+  rbadm(tab) { if (!SHOP.admin) { UI.toast('Admin', TR('Not an administrator.', 'Bukan administrator.')); return; } if (tab) { AD.tab = tab; AD.msg = ''; } if (this.cur === 'rbadm') this.rerender(); else this.go('rbadm'); load(AD.tab, false); },
+  rbadre() { load(AD.tab, true); },
+  rbadsub(s) { AD.sub = s; AD.msg = ''; this.rerender(); },
+  rbadq() { AD.q = String(v('ad_q')).trim(); this.rerender(); },
+  rbadsel(uid) { if (uid !== AD.sel) AD.f = {}; AD.sel = uid || ''; AD.items = []; AD.take = []; AD.msg = ''; this.rerender(); if (uid) abusy(async () => { const m = fsm(), s = await m.getDocs(m.query(cref('admin_gifts'), m.where('uid', '==', uid))); const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); L.sort((a, b) => ms(b.at) - ms(a.at)); AD.data['gifts_' + uid] = L; }); },
+  rbadsel2(uid) { AD.tab = 'ply'; UIX.rbadsel.call(this, uid); load('ply', false); },
+  rbadsave(uid) { abusy(async () => { const s = await fsm().getDoc(dref('saves', uid)); if (!s.exists()) { AD.data['save_' + uid] = { err: TR('No cloud save for this account.', 'Akun ini belum punya save cloud.') }; return; } const d = s.data(); let S = {}; try { S = JSON.parse(d.save || '{}'); } catch (e) {}
+      let maps = 0; try { for (const k in (S.w && S.w.map) || {}) if (S.w.map[k] && S.w.map[k].c && +k >= 10 && +k < 60) maps++; } catch (e) {} AD.data['save_' + uid] = { lvl: S.lvl | 0, gold: S.gold | 0, sw: (S.swords || []).length, ar: (S.armors || []).length, maps, t: d.updatedAt || d.client }; }); },
+  rbadadd(k) { keepForm(); const id = v('ag_item'); if (!id) return; const a = k === 'take' ? AD.take : AD.items; if (!a.includes(id) && a.length < 20) a.push(id); this.rerender(); },
+  rbadrm(k, i) { keepForm(); (k === 'take' ? AD.take : AD.items).splice(+i, 1); this.rerender(); },
+  rbadgift(uid) { const int = id => { const s = String(v(id)).replace(/[^\d-]/g, ''); return s === '' || s === '-' ? null : Math.max(-1e7, Math.min(1e7, parseInt(s, 10))); };
+    const g = { uid, by: SHOP.uid(), at: Date.now(), claimed: false }, gold = int('ag_gold'), setG = int('ag_setg'), exp = int('ag_exp'), lvl = int('ag_lvl'), pot = int('ag_pot'), msg = String(v('ag_msg')).slice(0, 80);
+    if (gold) g.gold = gold; if (setG != null) g.setGold = Math.max(0, setG); if (exp > 0) g.exp = exp; if (lvl > 0) g.setLvl = Math.min(200, lvl); if (pot) g.potions = Math.max(-99, Math.min(99, pot)); if (AD.items.length) g.items = AD.items.slice(); if (AD.take.length) g.take = AD.take.slice(); if (msg) g.msg = msg;
+    if (Object.keys(g).length <= 4) { UI.toast('Admin', TR('Nothing to send.', 'Tidak ada yang dikirim.')); return; }
+    const go = () => abusy(async () => { const id = 'G' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await adWrite([{ ref: dref('admin_gifts', id), data: g }], 'gift', uid, giftText(g)); AD.items = []; AD.take = []; AD.f = {}; await UIX.rbadsel.call(UI, uid); }, TR('Sent. The player receives it the next time the game is online.', 'Terkirim. Pemain menerimanya saat game berikutnya online.'));
+    if (g.take || g.setGold != null || g.setLvl || g.gold < 0) RB.confirm(TR('This lowers or replaces the player\'s data: ', 'Ini mengurangi atau mengganti data pemain: ') + giftText(g) + TR('. Continue?', '. Lanjutkan?'), go); else go(); },
+  rbadrev(uid) { const has = (AD.data.rev || []).some(r => r.uid === uid), name = ((AD.data.board || []).find(r => r.uid === uid) || {}).name || '';
+    const go = () => abusy(async () => { await adWrite([has ? { ref: dref('reviewers', uid), del: true } : { ref: dref('reviewers', uid), data: { name: String(name).slice(0, 40), by: SHOP.uid(), at: Date.now() } }], has ? 'reviewer-remove' : 'reviewer-add', uid, name); await LOAD.rev(); }, has ? TR('Reviewer removed.', 'Reviewer dicabut.') : TR('Reviewer added.', 'Reviewer ditambahkan.'));
+    if (has) RB.confirm(TR('Remove reviewer rights from this account?', 'Cabut hak reviewer dari akun ini?'), go); else go(); },
+  rbadrevadd() { const uid = String(v('rv_uid')).trim(), name = String(v('rv_name')).trim(); if (!/^[A-Za-z0-9]{20,40}$/.test(uid)) { UI.toast('Admin', TR('That is not a full account ID.', 'Itu bukan ID akun lengkap.')); return; }
+    abusy(async () => { await adWrite([{ ref: dref('reviewers', uid), data: { name: name.slice(0, 40), by: SHOP.uid(), at: Date.now() } }], 'reviewer-add', uid, name); await LOAD.rev(); }, TR('Reviewer added.', 'Reviewer ditambahkan.')); },
+  rbadreset(uid) { RB.confirm(TR('Reset ALL progress of this reviewer account? Their game keeps a backup on their device.', 'Reset SEMUA progres akun reviewer ini? Game mereka menyimpan cadangan di perangkatnya.'), () => abusy(async () => { const id = 'G' + Date.now().toString(36) + 'R'; await adWrite([{ ref: dref('admin_gifts', id), data: { uid, by: SHOP.uid(), at: Date.now(), claimed: false, reset: true } }], 'reviewer-reset', uid, ''); await UIX.rbadsel.call(UI, uid); }, TR('Reset sent.', 'Reset terkirim.')), TR('Reset', 'Reset')); },
+  rbadban(uid) { const has = (AD.data.bans || []).some(r => r.uid === uid), why = String(v('ag_why') || '').slice(0, 120);
+    RB.confirm(has ? TR('Unblock this account?', 'Buka blokir akun ini?') : TR('Block this account? It cannot play, post to the leaderboard, order or report until unblocked.', 'Blokir akun ini? Akun tidak bisa bermain, masuk papan peringkat, memesan, atau melapor sampai blokir dibuka.'), () => abusy(async () => { await adWrite([has ? { ref: dref('bans', uid), del: true } : { ref: dref('bans', uid), data: { why, by: SHOP.uid(), at: Date.now() } }], has ? 'unblock' : 'block', uid, why); await LOAD.bans(); }, has ? TR('Unblocked.', 'Blokir dibuka.') : TR('Blocked.', 'Diblokir.')), has ? TR('Unblock', 'Buka blokir') : TR('Block', 'Blokir')); },
+  rbadunboard(uid) { RB.confirm(TR('Remove this player from the leaderboard? It comes back when they play again unless they are blocked.', 'Hapus pemain ini dari papan peringkat? Akan muncul lagi saat mereka bermain, kecuali diblokir.'), () => abusy(async () => { await adWrite([{ ref: dref('board', uid), del: true }], 'board-remove', uid, ''); await LOAD.board(); AD.sel = ''; }, TR('Removed.', 'Dihapus.')), TR('Remove', 'Hapus')); },
+  rbadmon() { const k = v('cf_mt'), h = parseFloat(String(v('cf_mth')).replace(',', '.')), d = parseFloat(String(v('cf_mtd')).replace(',', '.')); if (!ENEMY[k] || !(h > 0) || !(d >= 0)) return; const c = AD.data.cfg = AD.data.cfg || {}; c.mon = c.mon || {}; c.mon[k] = { hp: Math.min(20, h), dmg: Math.min(20, d) }; AD.dirty = 1; UI.toast('Admin', TR('Press Save changes to apply.', 'Tekan Simpan perubahan untuk menerapkan.')); this.rerender(); },
+  rbadmonrm(k) { const c = AD.data.cfg || {}; if (c.mon) delete c.mon[k]; AD.dirty = 1; this.rerender(); },
+  rbadcfg() { const before = AD.data.cfg || {}, after = readCfg(before), danger = (after.maint && after.maint.on && !(before.maint && before.maint.on)) || (after.beta && after.beta.only && !(before.beta && before.beta.only)) || ((after.maps && after.maps.off || []).length > (before.maps && before.maps.off || []).length);
+    const go = () => abusy(async () => { await adWrite([{ ref: dref('game_config', 'main'), data: Object.assign(after, { updatedAt: Date.now(), updatedBy: SHOP.uid() }) }], 'config-' + AD.sub, 'game_config', JSON.stringify(after[{ umum: 'maint', game: 'mul', event: 'event', quest: 'quests', map: 'maps' }[AD.sub]] || {}).slice(0, 280)); AD.data.cfg = after; AD.dirty = 0; try { RB.GC.apply(after); } catch (e) {} }, TR('Saved. Players get it within seconds.', 'Disimpan. Pemain menerimanya dalam hitungan detik.'));
+    if (danger) RB.confirm(TR('This blocks players (maintenance, beta-only or closed maps). Save?', 'Ini membatasi pemain (maintenance, khusus beta, atau map ditutup). Simpan?'), go, TR('Save', 'Simpan')); else go(); },
+  rbadbf(f) { AD.bugF = f; this.rerender(); },
+  rbadbs(id, st) { abusy(async () => { await adWrite([{ ref: dref('bug_reports', id), upd: true, data: { status: st, by: SHOP.uid(), upd: Date.now() } }], 'bug-' + st, id, ''); const b = (AD.data.bugs || []).find(x => x.id === id); if (b) b.status = st; }); }
+});
+
+css.textContent += `
+.rbadm .px-tabs .seg{min-width:0;flex:1 1 auto;font-size:9px}
+html.shortH .rbadm .px-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:4px}html.shortH .rbadm .px-tabs .seg{flex:none;padding:6px 8px}html.shortH .rbadm .px-abody{max-height:calc(50 * var(--vh,1vh))}
+.ad-bar{display:grid;grid-template-columns:64px 1fr 36px;align-items:center;gap:6px;margin:3px 0;font-size:11px}.ad-bar i{display:block;height:9px;background:linear-gradient(90deg,#7a5ab8,#d08cff);min-width:2px}.ad-bar b{text-align:right}
+.ad-row{width:100%;text-align:left;cursor:pointer;border:0;color:inherit;font:inherit}.ad-row:hover{outline:1px solid #3a2e58}
+.ad-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4ad870;margin-right:6px;vertical-align:middle}.ad-on{color:#4ad870}
+.ad-tag{font-size:9px;letter-spacing:.08em;padding:1px 5px;border:1px solid}.ad-tag.rv{color:#d08cff;border-color:#8a5ad8}.ad-tag.bn{color:#ff8a8a;border-color:#7a2a2a}
+.ad-q{width:auto!important;flex:1 1 160px}.ad-h{margin:6px 0 2px;color:#fff;font-size:14px}.ad-acts{flex-wrap:wrap;gap:5px}
+.ad-chip{display:inline-flex;align-items:center;gap:4px;margin:2px 4px 2px 0;padding:2px 2px 2px 7px;background:#2a2140;border:1px solid #3a2e58;font-size:10px}.ad-chip button{font-size:10px;padding:0 5px}
+.ad-ck{display:flex;align-items:flex-start;gap:6px;font-size:11px;margin:4px 0;line-height:1.35}.ad-ck input{margin-top:1px;flex:none;width:15px;height:15px}
+.ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 10px}
+.ad-txt{margin:3px 0;line-height:1.45;white-space:pre-wrap;user-select:text;-webkit-user-select:text;font-size:12px}
+.rbadm .px-f input[type=datetime-local]{color-scheme:dark}
+`;
 /* ---------- 99-tail.js ---------- */
 /* ---------- done ---------- */
 try { RB.syncFlags(); cnt('rb_lore', loreCount()); cnt('rb_ch', chCount()); cnt('rb_held', heldCount()); } catch (e) {}
 console.log('[RB] Rebirth of the Three-Headed Dragon loaded:', Object.keys(D.scenes).filter(k => k.startsWith('rb')).length, 'scenes,', loreIds().length, 'documents, stages', ABYSS, CRYPT, TOMB);
+try { RB.adminBoot(); } catch (e) { console.warn('[ADMIN] boot', e); }
 try { RB.shopBoot(); } catch (e) { console.warn('[SHOP] boot', e); }
 console.log('[SHOP] Premium shop loaded:', Object.keys(RB.SHOP.items).length, 'items, QRIS', QRIS.mid);
 })();
