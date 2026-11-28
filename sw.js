@@ -2,7 +2,7 @@
    Network-first: online selalu mengambil versi terbaru dari GitHub Pages, jadi update game langsung terlihat.
    Cache hanya dipakai saat offline. Request ke domain lain (Firebase, Google, font, server multipemain)
    tidak disentuh sama sekali. */
-const CACHE = 'dragon-slayer-v1';
+const CACHE = 'dragon-slayer-v3';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
