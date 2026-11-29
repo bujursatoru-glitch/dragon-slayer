@@ -11803,7 +11803,23 @@ html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
   function pseudo() { El.classList.add('rb-pfs'); try { window.scrollTo(0, 1); resize(); } catch (e) {} }
   /* the start screen */
   function gate() { const g = Dc.createElement('div'); g.id = 'rbstart'; g.innerHTML = `<button type="button" class="rbs-go"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg><b>${tx('START PLAYING', 'MULAI BERMAIN')}</b></button><small>${canFS() ? tx('The game opens in full screen', 'Game dibuka dalam layar penuh') : tx('Tap to start', 'Ketuk untuk mulai')}</small>`;
-    g.querySelector('.rbs-go').addEventListener('click', go); return g; }
+    g.querySelector('.rbs-go').addEventListener('click', go);
+    const ex = Dc.createElement('div'); ex.className = 'rbs-extra'; g.appendChild(ex); extras(ex); return g; }
+  /* the only way to be full screen from the very first second is an installed game (or the APK):
+     offer it here with one tap, and lead players out of chat-app mini browsers */
+  const UA = navigator.userAgent || '', ANDROID = /Android/i.test(UA);
+  const IN_APP = /; wv\)|FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|TikTok|musical_ly|Twitter|MicroMessenger|GSA\//i.test(UA);
+  const chromeHref = () => 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+  ST.inApp = IN_APP;
+  function extras(ex) { if (!ex) ex = Dc.querySelector('#rbstart .rbs-extra'); if (!ex) return; let h = '';
+    if (ANDROID && IN_APP) h += `<a class="rbs-alt" href="${chromeHref()}">${tx('Open in Chrome (full screen)', 'Buka di Chrome (layar penuh)')}</a>`;
+    if (RB.FS && RB.FS.prompt) h += `<button type="button" class="rbs-alt rbs-inst">${tx('Install game · always full screen', 'Pasang game · selalu layar penuh')}</button>`;
+    ex.innerHTML = h; const ib = ex.querySelector('.rbs-inst');
+    if (ib) ib.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); const pr = RB.FS && RB.FS.prompt; if (!pr || !pr.prompt) return;
+      try { pr.prompt(); if (pr.userChoice) pr.userChoice.then(r => { if (r && r.outcome === 'accepted') { RB.FS.prompt = null; extras(); } }, () => {}); } catch (er) {} }); }
+  ST.extras = () => extras();
+  addEventListener('beforeinstallprompt', () => setTimeout(() => extras(), 0));
+  addEventListener('appinstalled', () => setTimeout(() => extras(), 0));
   function go(e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (ST.tapped) return; ST.tapped = true;
     try { AU.init && AU.init(); } catch (er) {}
     let pr = null; if (canFS() && !fsEl()) { ST.state = 'asking'; pr = request(); } else if (!fsEl()) pseudo();   /* asked inside the tap, before anything else */
@@ -11813,7 +11829,7 @@ html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
     if (pr) pr.then(after); else if (fsEl()) after(true); else { ST.state = 'pseudo'; try { resize(); } catch (er) {} } }
   /* refused: try again (its own tap) or go on without full screen */
   function showPanel() { let p = Dc.getElementById('rbfsr'); if (!p) { p = Dc.createElement('div'); p.id = 'rbfsr'; Dc.body.appendChild(p); }
-    p.innerHTML = `<span>${tx('The browser did not allow full screen.', 'Browser belum mengizinkan layar penuh.')}</span><button type="button" data-k="retry">${tx('Try again', 'Coba lagi')}</button><button type="button" data-k="skip">${tx('Continue without', 'Lanjut tanpa layar penuh')}</button>`;
+    p.innerHTML = `<span>${tx('The browser did not allow full screen.', 'Browser belum mengizinkan layar penuh.')}</span><button type="button" data-k="retry">${tx('Try again', 'Coba lagi')}</button><button type="button" data-k="skip">${tx('Continue without', 'Lanjut tanpa layar penuh')}</button>${ANDROID ? `<a class="rbs-chrome" href="${chromeHref()}">${tx('Open in Chrome', 'Buka di Chrome')}</a>` : ''}`;
     p.querySelector('[data-k="retry"]').addEventListener('click', ev => { ev.stopPropagation(); if (!canFS()) { pseudo(); hidePanel(); return; } p.classList.add('busy'); request().then(ok => { p.classList.remove('busy'); after(ok); }); });
     p.querySelector('[data-k="skip"]').addEventListener('click', ev => { ev.stopPropagation(); pseudo(); hidePanel(); ST.state = 'skipped'; try { RB.FS.hold = performance.now() + 60000; } catch (er) {} });
     p.classList.add('on'); }
@@ -11846,6 +11862,10 @@ html.shortH .lbchip.rbichip{top:calc(112px + env(safe-area-inset-top,0px))}
 @keyframes rbsSpin{to{transform:rotate(360deg)}}@keyframes rbsGlow{50%{opacity:.35;transform:scale(.6)}}
 #bootx .bx-bar i{transition:width .35s ease-out}
 #rbfsr{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:275;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:min(94vw,560px);padding:8px 10px;background:rgba(26,16,46,.97);border:2px solid #ffe27a;box-shadow:0 0 0 2px #120e1c;color:#f0e3c2;font:12px/1.35 var(--body,sans-serif)}
+#rbstart .rbs-extra{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#rbstart .rbs-alt{font-family:"Press Start 2P","Courier New",monospace;font-size:clamp(8px,2.6vmin,11px);letter-spacing:.04em;padding:10px 14px;background:rgba(26,16,46,.92);color:#ffe9a0;border:2px solid #f2b63d;text-decoration:none;cursor:pointer;touch-action:manipulation}
+#rbstart .rbs-inst{border-color:#8ae0a0;color:#d8ffe0}
+#rbfsr a.rbs-chrome{font:9px var(--disp,monospace);padding:8px 9px;background:#8ae0a0;color:#0b1a10;text-decoration:none}
 #rbfsr button{font:9px var(--disp,monospace);padding:8px 9px;background:#f2b63d;color:#1a0d05;border:0;cursor:pointer}#rbfsr button[data-k="skip"]{background:#30264a;color:#f0e3c2}#rbfsr.busy{opacity:.6;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#rbstart .rbs-go,.rbs-spin i,.rbs-spin b{animation:none}}
 `; }
@@ -12018,7 +12038,7 @@ GC.allQuests = () => X.QUEST.concat(QOFF.map(r => r.q));
 const EGG0 = {}; for (const k in X.EGG) EGG0[k] = X.EGG[k].cost;
 const RC0 = {};
 function prices() { const p = GC.cfg.price || {}, eg = num(p.egg == null ? 1 : p.egg, 1, .1, 10), fg = num(p.forge == null ? 1 : p.forge, 1, .1, 10);
-  for (const k in X.EGG) X.EGG[k].cost = Math.max(1, Math.round(EGG0[k] * eg));
+  for (const k in X.EGG) X.EGG[k].cost = EGG0[k] > 0 ? Math.max(1, Math.round(EGG0[k] * eg)) : 0; /* telur hadiah (biaya 0) tetap tidak dijual */
   for (const id in X.GEAR) { const g = X.GEAR[id]; if (!g || g.px || g.bian) continue;
     if (!(id in RC0)) { RC0[id] = g.rc || null; }
     if (fg === 1) { if (RC0[id]) g.rc = RC0[id]; else delete g.rc; continue; }
