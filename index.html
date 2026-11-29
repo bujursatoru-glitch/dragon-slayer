@@ -2415,8 +2415,8 @@ const defSave=()=>({v:2,gold:0,potions:2,lvl:1,exp:0,sp:0,skills:{},swords:['iro
   stats:{kills:0,chests:0,secrets:{},maxCombo:0,gold:0,ults:0,parry:0,deaths:0},set:{mus:.6,sfx:.8,q:1,diff:0,shake:1,tOp:.6,tSz:1,tPos:{},num:1,jSens:1,autoFS:1,autoRot:1,srv:'',gname:''},seen:{}});
 let SAVE=defSave();const SKEY='samsya_dragon_slayer_v2';let MEM=null,saveOK=true;
 function loadGame(){let raw=null;try{raw=localStorage.getItem(SKEY)}catch(e){saveOK=false;raw=MEM}
-  if(raw){try{const d=JSON.parse(raw),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{}},d.cleared||{})}catch(e){SAVE=defSave()}}}
-function saveGame(internal){if(!internal){SAVE.meta=SAVE.meta||{t:0,sync:0};SAVE.meta.t=Date.now();if(typeof CLOUD!=='undefined')CLOUD.queue()}const s=JSON.stringify(SAVE);MEM=s;try{localStorage.setItem(SKEY,s);saveOK=true}catch(e){saveOK=false}}
+  if(raw){try{const d=JSON.parse(raw),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{}},d.cleared||{})}catch(e){SAVE=defSave();try{const r2=localStorage.getItem(SKEY+'_b');if(r2){const d=JSON.parse(r2),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{}},d.cleared||{});window.DS_SAVE_RESTORED=1;console.warn('[SAVE] main save unreadable, restored the backup copy')}}catch(e2){SAVE=defSave()}}}}
+function saveGame(internal){if(!internal){SAVE.meta=SAVE.meta||{t:0,sync:0};SAVE.meta.t=Date.now();if(typeof CLOUD!=='undefined')CLOUD.queue()}const s=JSON.stringify(SAVE);MEM=s;try{localStorage.setItem(SKEY,s);saveOK=true}catch(e){try{localStorage.removeItem(SKEY+'_b');localStorage.setItem(SKEY,s);saveOK=true}catch(e2){saveOK=false}}if(saveOK){const n=Date.now();if(!(n-(window.DS_BAKT||0)<90000)){window.DS_BAKT=n;try{localStorage.setItem(SKEY+'_b',s)}catch(e){}}}}
 function resetSave(){if(typeof CLOUD!=='undefined')CLOUD.backup(SAVE,'reset');const set=SAVE.set;SAVE=defSave();SAVE.set=set;saveGame()}
 const sk=id=>SAVE.skills[id]||0;
 const expNeed=l=>50+l*40+l*l*8;
@@ -3110,7 +3110,7 @@ async function startLevel(i){if(NET.on){G.coop=true;IN.coop=false;if(NET.role===
   const L=buildLevel(i),st=STAGES[i],chars=G.coop?['sam','sya']:[SAVE.char],arts=new Set();
   for(const e of L.en)arts.add(ENEMY[e.type].art);for(const A of L.arenas){const c=ENEMY[A.key];if(c&&c.art)arts.add(c.art);if(c&&c.split)arts.add(ENEMY[c.split].art)}
   if(st.pool)for(const k of st.pool.concat(st.minis||[])){const c=ENEMY[k];if(c.art)arts.add(c.art);if(c.split)arts.add(ENEMY[c.split].art)}
-  if(st.boss==='grukk'&&MODE(i)!=='duel')arts.add('goblin');if(st.boss==='arachne')arts.add('spider');
+  {const SUMN={grukk:'goblin',arachne:'spider'},chk=k=>{const c=ENEMY[k];if(!c)return;const b=String(c.art||k).split('@')[0],m=SUMN[k]||SUMN[b];if(m&&MODE(i)!=='duel')arts.add(ENEMY[m].art)};chk(st.boss);for(const e of L.en)chk(e.type);for(const A of L.arenas)chk(A.key);if(st.minis)st.minis.forEach(chk)}
   for(const k in ESHEET)if(!arts.has(k))delete ESHEET[k];
   const jobs=[...arts].filter(k=>!ESHEET[k]);let done=0;const total=jobs.length+chars.length+2,prog=()=>UI.loadProg(++done/total);
   for(const ch of chars){bakeHero(ch);prog();await sleep(0)}
@@ -8064,7 +8064,7 @@ const empty = s => `<li><div class="tx"><small>${s}</small></div></li>`;
 function fullSt(id, lv) { const st = gearStats(id, lv), s = SWORDS[id]; if (GEAR[id].slot === 'sword' && s && s.crit) st.crit = s.crit; return st; }
 const elemTx = id => { const g = GEAR[id], e = g && g.slot === 'sword' && SWORDS[id] && SWORDS[id].elem; return e === 'fire' ? TR(' · Fire: burns', ' · Api: membakar') : e === 'ice' ? TR(' · Ice: chills', ' · Es: membekukan') : e === 'bolt' ? TR(' · Lightning: chains', ' · Petir: berantai') : ''; };
 const refreshHeroes = () => { for (const p of G.players || []) { try { bakeHero(p.ch); p.refresh(); } catch (e) {} } };
-function matGrid() { let h = '<div class="wgrid">'; for (const id in MAT) { const n = have(id), m = MAT[id]; h += `<div class="wcell ${n ? '' : 'zero'}" style="--rc:${RCOL[m.q]}">${img(ico(id), 'gi')}<b>${n}</b><small>${esc(m.n)}</small><em>${m.craft ? 'Tio' : esc(TR(REG[m.r].n, REG[m.r].idn))}</em></div>`; } return h + '</div>'; }
+function matGrid() { let h = '<div class="wgrid">'; for (const id in MAT) { const n = have(id), m = MAT[id]; h += `<div class="wcell ${n ? '' : 'zero'}" style="--rc:${RCOL[m.q]}">${img(ico(id), 'gi')}<b>${n}</b><small>${esc(m.n)}</small><em>${m.craft ? 'Tio' : m.mine ? TR('Mining', 'Tambang') : esc(TR(REG[m.r].n, REG[m.r].idn))}</em></div>`; } return h + '</div>'; }
 
 /* transient overlay used by the forge and by egg hatching */
 M.fx = function (html, ms, cb, cls) { let el = document.getElementById('wfx'); if (!el) { el = document.createElement('div'); el.id = 'wfx'; document.body.appendChild(el); }
@@ -11701,6 +11701,364 @@ html.shortH .lbchip.pxchip{top:calc(78px + env(safe-area-inset-top,0px))}
 .px-legend{display:none}.px-amt b{font-size:20px}.px-logo b{font-size:14px}.px-qrb img{height:calc(40 * var(--vh,1vh))}}
 @media (max-width:560px){.px-det,.px-pay{flex-direction:column;align-items:center}.px-show{flex:none}}
 `;
+/* ---------- 93-mining.js ---------- */
+/* =====================================================================
+   MINING & MINERALS  ·  CRAFTING WITH TIO  (major update)
+
+   Rocks appear on the ground of the 50 world maps. A player mines a rock
+   by hitting it with normal attacks while a pickaxe is in the tool slot:
+     · six rock kinds: stone, copper, iron, gold, crystal, glowing lumen
+     · each rock has its own HP and hardness; a pickaxe weaker than the
+       hardness only clinks; every hit costs pickaxe durability
+     · stone chips, sounds, crack stages, a flying mineral and a label
+     · a mined rock comes back after its respawn time (while you stay)
+   Tio gets a fourth tab, TAMBANG: pickaxes (forge, equip, repair),
+   mineral equipment (sword, armor, helmet in five metals, each forged
+   with a random quality) and a guide to the rocks.
+
+   Rocks are props of the level (G.props), so they are drawn and synced
+   by the existing prop code; placement is deterministic per map, so host
+   and guest build the same list. Minerals are materials (SAVE.w.mats)
+   and tools/quality live in SAVE.w.mine: both travel with the existing
+   local and cloud save. Nothing old is removed or renamed.
+   ===================================================================== */
+{
+const MN = RB.MINE = {};
+const WSm = () => { const w = X.WS(); let m = w.mine; if (!m || typeof m !== 'object' || Array.isArray(m)) m = w.mine = {};
+  if (!m.pk || typeof m.pk !== 'object') m.pk = {}; if (!m.ql || typeof m.ql !== 'object') m.ql = {}; if (typeof m.eq !== 'string') m.eq = ''; return m; };
+MN.save = WSm;
+
+/* ---------- minerals (materials) ---------- */
+const ORE = [
+  ['mn_stone', 'Stone', 'Batu', 'ore', '#9a9aa8', 0],
+  ['mn_copper', 'Copper Ore', 'Bijih Tembaga', 'ore', '#e0864a', 0],
+  ['mn_iron', 'Iron Ore', 'Bijih Besi', 'ore', '#b8c4d4', 1],
+  ['mn_gold', 'Gold Ore', 'Bijih Emas', 'ore', '#ffd040', 2],
+  ['mn_crystal', 'Crystal', 'Kristal', 'gem', '#7ae8ff', 3],
+  ['mn_lumen', 'Lumen Shard', 'Pecahan Lumina', 'orb', '#fff6a0', 4]];
+for (const [id, en, idn, sh, col, q] of ORE) { const m = { sh, col, r: 0, q, mine: 1 }; Object.defineProperty(m, 'n', { get: () => TR(en, idn), enumerable: true, configurable: true }); X.MAT[id] = m; }
+const oreName = id => X.MAT[id] ? X.MAT[id].n : id;
+
+/* ---------- rocks ---------- */
+/* hard: pickaxe power needed · hp · res: respawn seconds · drop: [mineral, min, max] + extra chance */
+const ROCK = {
+  stone:   { n: ['Stone', 'Batu Biasa'], hard: 1, hp: 3, res: 40, base: '#8a8a98', fleck: '#c8c8d4', drop: [['mn_stone', 2, 3]], exp: 2 },
+  copper:  { n: ['Copper Rock', 'Batu Tembaga'], hard: 1, hp: 4, res: 55, base: '#7a6a62', fleck: '#ff9a50', drop: [['mn_copper', 1, 3], ['mn_stone', 0, 1]], exp: 4 },
+  iron:    { n: ['Iron Rock', 'Batu Besi'], hard: 2, hp: 6, res: 70, base: '#6a6a7a', fleck: '#dce4f0', drop: [['mn_iron', 1, 3], ['mn_stone', 0, 1]], exp: 7 },
+  gold:    { n: ['Gold Rock', 'Batu Emas'], hard: 3, hp: 8, res: 90, base: '#6e5e48', fleck: '#ffe060', drop: [['mn_gold', 1, 2], ['mn_iron', 0, 1]], exp: 11 },
+  crystal: { n: ['Crystal Rock', 'Batu Kristal'], hard: 4, hp: 10, res: 120, base: '#4a4a6a', fleck: '#8af0ff', drop: [['mn_crystal', 1, 2], ['mn_gold', 0, 1]], exp: 16, glow: '#7ae8ff' },
+  lumen:   { n: ['Glowing Rare Rock', 'Batu Langka Bercahaya'], hard: 5, hp: 12, res: 180, base: '#3a3050', fleck: '#fff6a0', drop: [['mn_lumen', 1, 1], ['mn_crystal', 1, 2]], exp: 30, glow: '#fff0a0' } };
+const RKORD = ['stone', 'copper', 'iron', 'gold', 'crystal', 'lumen'];
+MN.ROCK = ROCK;
+/* which rocks a region (0..9) can hold, as weights */
+function rockWeights(r) { return { stone: 4, copper: r <= 5 ? 3 : 1, iron: r >= 1 ? 3 : 1, gold: r >= 3 ? 2 : r >= 2 ? 1 : 0, crystal: r >= 5 ? 2 : r >= 4 ? 1 : 0, lumen: r >= 6 ? .8 : r >= 2 ? .35 : 0 }; }
+
+/* ---------- pickaxes ---------- */
+const PICK = {
+  pk_wood:    { n: ['Wooden Pickaxe', 'Beliung Kayu'], pow: 1, dmg: 1, dur: 80, head: '#a87a4a', q: 0, rc: { gold: 40, mats: {} } },
+  pk_copper:  { n: ['Copper Pickaxe', 'Beliung Tembaga'], pow: 2, dmg: 2, dur: 140, head: '#e0864a', q: 0, rc: { gold: 180, mats: { mn_stone: 6, mn_copper: 8 } } },
+  pk_iron:    { n: ['Iron Pickaxe', 'Beliung Besi'], pow: 3, dmg: 3, dur: 220, head: '#c8d0dc', q: 1, rc: { gold: 550, mats: { mn_copper: 6, mn_iron: 10 } } },
+  pk_gold:    { n: ['Gold Pickaxe', 'Beliung Emas'], pow: 4, dmg: 4, dur: 320, head: '#ffd040', q: 2, rc: { gold: 1400, mats: { mn_iron: 8, mn_gold: 10 } } },
+  pk_crystal: { n: ['Crystal Pickaxe', 'Beliung Kristal'], pow: 5, dmg: 6, dur: 460, head: '#7ae8ff', q: 3, rc: { gold: 3200, mats: { mn_gold: 8, mn_crystal: 10 } } },
+  pk_lumen:   { n: ['Lumen Pickaxe', 'Beliung Lumina'], pow: 6, dmg: 9, dur: 700, head: '#fff2a0', q: 4, rc: { gold: 7500, mats: { mn_crystal: 10, mn_lumen: 5 } } } };
+const PKORD = Object.keys(PICK);
+MN.PICK = PICK;
+const pickName = id => TR(...PICK[id].n);
+const curPick = () => { const m = WSm(); return m.eq && PICK[m.eq] && m.pk[m.eq] != null ? m.eq : ''; };
+const repairCost = id => { const P = PICK[id], cur = WSm().pk[id] | 0; return Math.ceil((P.dur - cur) * (2 + P.pow * 2)); };
+const minPickFor = hard => PKORD.find(k => PICK[k].pow >= hard);
+
+/* ---------- mineral equipment: five metals x sword / armor / helmet ---------- */
+const QUAL = [['Common', 'Biasa', 1, '#c8c8d0'], ['Fine', 'Bagus', 1.1, '#7ae07a'], ['Superior', 'Unggul', 1.22, '#5cb8ff'], ['Perfect', 'Sempurna', 1.36, '#c58cff'], ['Masterwork', 'Mahakarya', 1.55, '#ffb040']];
+const QW = [50, 28, 14, 6, 2];
+MN.QUAL = QUAL;
+const METAL = [
+  { k: 'cu', n: ['Copper', 'Tembaga'], q: 0, blade: '#e8925a', edge: '#ffd8b0', col: '#c06a3a', col2: '#7a4024', helm: ['cap', '#c06a3a'], ore: 'mn_copper', add: 'mn_stone',
+    sw: { atk: 8 }, ar: { def: 6, hp: 10 }, hm: { def: 3 }, gold: 120 },
+  { k: 'fe', n: ['Iron', 'Besi'], q: 1, blade: '#c8d0dc', edge: '#ffffff', col: '#8a94a4', col2: '#4a5262', helm: ['helm', '#8a94a4', '#5a6272'], ore: 'mn_iron', add: 'mn_copper',
+    sw: { atk: 15 }, ar: { def: 12, hp: 20 }, hm: { def: 6, hp: 10 }, gold: 380 },
+  { k: 'au', n: ['Gold', 'Emas'], q: 2, blade: '#ffd84a', edge: '#fff6c0', col: '#e0b030', col2: '#8a5a14', helm: ['crown', '#e0b030', '#ffd84a', '#ffffff'], ore: 'mn_gold', add: 'mn_iron',
+    sw: { atk: 24, gold: .1 }, ar: { def: 19, hp: 30, gold: .08 }, hm: { def: 9, gold: .06 }, gold: 1000 },
+  { k: 'cr', n: ['Crystal', 'Kristal'], q: 3, blade: '#8af0ff', edge: '#ffffff', col: '#5ab8e0', col2: '#2a4a8a', helm: ['circlet', '#5ab8e0', '#8af0ff', '#ffffff'], ore: 'mn_crystal', add: 'mn_gold', elem: 'ice', arc: 'ice',
+    sw: { atk: 38, crit: .06 }, ar: { def: 30, hp: 45 }, hm: { def: 14, crit: .03 }, gold: 2600 },
+  { k: 'lu', n: ['Lumen', 'Lumina'], q: 4, blade: '#fff2a0', edge: '#ffffff', col: '#f0e090', col2: '#a87a20', helm: ['halo', '#f0e090', '#ffd060', '#ffffff'], ore: 'mn_lumen', add: 'mn_crystal', arc: 'gold',
+    sw: { atk: 56, crit: .08, holy: .03 }, ar: { def: 44, hp: 80, holy: .02 }, hm: { def: 20, hp: 50 }, gold: 6000 } ];
+const MG = MN.GEAR = {};
+const qOf = id => { const v = WSm().ql[id]; return v == null ? 0 : Math.max(0, Math.min(4, v | 0)); };
+const qMul = id => QUAL[qOf(id)][2];
+const qName = id => TR(QUAL[qOf(id)][0], QUAL[qOf(id)][1]);
+const isFlat = k => k === 'atk' || k === 'def' || k === 'hp' || k === 'mp';
+function defMineral(Mt, slot) {
+  const id = 'mg_' + slot + '_' + Mt.k, base = slot === 'sword' ? Mt.sw : slot === 'armor' ? Mt.ar : Mt.hm, kind = slot === 'sword' ? ['Sword', 'Pedang'] : slot === 'armor' ? ['Armor', 'Zirah'] : ['Helmet', 'Helm'];
+  const nm = () => { const own = X.owned && X.owned(id); return TR(Mt.n[0] + ' ' + kind[0], kind[1] + ' ' + Mt.n[1]) + (own ? ' [' + qName(id) + ']' : ''); };
+  const st = {}; for (const k in base) { if (slot === 'sword' && k === 'crit') continue; const v = base[k]; Object.defineProperty(st, k, { get: isFlat(k) ? () => Math.round(v * qMul(id)) : () => v, enumerable: true, configurable: true }); }
+  const n2 = slot === 'sword' ? 9 : slot === 'armor' ? 14 : 7, n3 = slot === 'sword' ? 3 : slot === 'armor' ? 4 : 2;
+  const rc = { gold: Math.round(Mt.gold * (slot === 'armor' ? 1.3 : slot === 'helm' ? .7 : 1)), mats: { [Mt.ore]: n2, [Mt.add]: n3 } };
+  if (Mt.q >= 3) rc.mats.mn_stone = 10; if (Mt.q >= 4) rc.mats.mn_gold = 6;
+  if (slot === 'sword') { const sw = { leg: 1, w: 1, blade: Mt.blade, edge: Mt.edge, d: '' }; Object.defineProperty(sw, 'n', { get: nm, enumerable: true, configurable: true }); Object.defineProperty(sw, 'atk', { get: () => Math.round(base.atk * qMul(id)), enumerable: true, configurable: true });
+    if (Mt.elem) sw.elem = Mt.elem; if (Mt.arc) sw.arc = Mt.arc; if (base.crit) sw.crit = base.crit; SWORDS[id] = sw; }
+  else if (slot === 'armor') { const ar = { leg: 1, w: 1, col: Mt.col, col2: Mt.col2, d: '' }; Object.defineProperty(ar, 'n', { get: nm, enumerable: true, configurable: true }); Object.defineProperty(ar, 'def', { get: () => Math.round(base.def * qMul(id)), enumerable: true, configurable: true }); ARMORS[id] = ar; }
+  else X.HELMV[id] = Mt.helm.slice();
+  X.G_(slot, id, '', Mt.q === 4 ? 9 : Mt.q * 2, Mt.q, st, { rb: 1, bian: 1, mine: 1, metal: Mt.k });
+  Object.defineProperty(X.GEAR[id], 'n', { get: nm, enumerable: true, configurable: true });
+  const pre = slot === 'sword' ? 'sw.' : slot === 'armor' ? 'ar.' : '';
+  if (pre) for (const L of ['en', 'id']) { try { Object.defineProperty(LOC[L], pre + id, { get: nm, configurable: true, enumerable: true }); Object.defineProperty(LOC[L], pre + id + '.d', { get: () => TR('Forged by Tio from mined ' + Mt.n[0].toLowerCase() + '.', 'Ditempa Tio dari ' + Mt.n[1].toLowerCase() + ' hasil tambang.'), configurable: true, enumerable: true }); } catch (e) {} }
+  MG[id] = { id, slot, Mt, base, rc };
+  return id; }
+for (const Mt of METAL) for (const s of ['sword', 'armor', 'helm']) defMineral(Mt, s);
+const rerollCost = id => { const R = MG[id].rc, mats = {}; for (const k in R.mats) mats[k] = Math.max(1, Math.ceil(R.mats[k] * .4)); return { gold: Math.ceil(R.gold * .4), mats }; };
+const rollQ = () => { let t = Math.random() * QW.reduce((a, b) => a + b, 0); for (let i = 0; i < QW.length; i++) { t -= QW[i]; if (t < 0) return i; } return 0; };
+
+/* ---------- sprites: rocks (3 crack stages), pickaxe in the world, glows ---------- */
+function rockSprite(k, stage) { const R = ROCK[k], B = H(R.base), Lt = mul(B, 1.35), Lt2 = mul(B, 1.6), Dk = mul(B, .62), Dk2 = mul(B, .45), F = H(R.fleck), F2 = mul(F, .7), Fw = H('#ffffff'), rng = mulberry(k.length * 97 + 13);
+  return mkSpr(28, 22, p => {
+    p.ell(14, 13, 12, 8.5, B); p.ell(9, 13, 6, 6, B); p.ell(19, 14, 7, 6, Dk); p.ell(12, 9, 7, 4, Lt); p.ell(10, 8, 3, 2, Lt2); p.rect(3, 18, 22, 3, Dk2); p.rect(5, 17, 18, 1, Dk);
+    if (k === 'crystal' || k === 'lumen') { const S = [[6, 1, 4, 10], [12, 0, 5, 12], [18, 3, 4, 9]]; for (const [x, y, w, hh] of S) { p.poly([[x, y + hh], [x + w / 2, y], [x + w, y + hh]], F2); p.rect(x + Math.floor(w / 2) - 1, y + 2, 1, hh - 4, F); p.set(x + Math.floor(w / 2) - 1, y + 2, Fw); } if (k === 'lumen') { p.rect(13, 9, 2, 2, Fw); p.rect(17, 12, 1, 1, Fw); p.rect(8, 12, 1, 1, Fw); } }
+    const n = k === 'stone' ? 5 : 9; for (let i = 0; i < n; i++) { const x = 5 + Math.floor(rng() * 17), y = 8 + Math.floor(rng() * 9); if (k === 'stone') { p.rect(x, y, 2, 1, Dk); continue; } p.rect(x, y, 2, 2, F); p.set(x, y, Fw); p.set(x + 1, y + 1, F2); }
+    if (stage >= 1) { const C = Dk2; p.line(13, 6, 15, 11, C); p.line(15, 11, 12, 15, C); p.line(15, 11, 18, 13, C); if (stage >= 2) { p.line(6, 10, 10, 14, C); p.line(10, 14, 9, 17, C); p.line(20, 8, 19, 14, C); p.line(19, 14, 23, 16, C); } }
+  }); }
+for (const k of RKORD) for (let s = 0; s < 3; s++) SPR['rk_' + k + s] = rockSprite(k, s);
+function pickSprite(id) { const P = PICK[id], Hd = H(P.head), Hl = mul(Hd, 1.3), Hk = mul(Hd, .6), W = H('#8a5a34'), Wd = H('#5a3a22');
+  return mkSpr(14, 14, p => { p.line(3, 12, 9, 4, W, 2); p.line(4, 12, 9, 5, Wd); p.poly([[2, 4], [7, 1], [12, 2], [13, 5], [10, 4], [7, 4]], Hd); p.rect(6, 2, 4, 1, Hl); p.set(12, 4, Hk); p.set(2, 4, Hk); }); }
+for (const id of PKORD) SPR['rk_pick_' + id] = pickSprite(id);
+const GLOW = {};
+function glowSpr(col) { if (GLOW[col]) return GLOW[col]; const c = mkCanvas(40, 40), x = ctx2d(c), g = x.createRadialGradient(20, 20, 1, 20, 20, 20); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 40, 40); return GLOW[col] = c; }
+
+/* icons for menus: img('rbpk:pk_iron') and img('rbrk:iron') */
+IDEF.rbpk = (p, id) => { const P = PICK[id] || PICK.pk_wood, Hd = H(P.head), Hl = mul(Hd, 1.3), Hk = mul(Hd, .6), W = H('#9a6a3e'), Wd = H('#5a3a22');
+  p.line(3, 14, 11, 5, W, 2); p.line(4, 14, 11, 6, Wd); p.poly([[1, 5], [7, 1], [14, 2], [15, 6], [11, 5], [7, 5]], Hd); p.rect(6, 2, 5, 1, Hl); p.set(14, 5, Hk); p.set(1, 5, Hk); };
+IDEF.rbrk = (p, k) => { const R = ROCK[k] || ROCK.stone, B = H(R.base), F = H(R.fleck); p.ell(8, 10, 7, 5, B); p.ell(6, 8, 3, 2, mul(B, 1.35)); p.rect(2, 13, 12, 2, mul(B, .62)); p.rect(5, 9, 2, 1, F); p.rect(10, 11, 2, 1, F); p.rect(8, 7, 1, 1, F);
+  if (R.glow) { p.poly([[6, 9], [7, 3], [9, 9]], F); p.poly([[9, 9], [11, 5], [12, 10]], mul(F, .75)); } };
+
+{ const wi0 = IDEF.wi; IDEF.wi = function (p, a) { const m = /^g:(mg_.+)$/.exec(a || ''), G0 = m && MG[m[1]]; if (!G0) return wi0.apply(this, arguments); X.shp16(p, X.SHP[G0.slot], G0.Mt.col, X.RCOL[G0.Mt.q]); }; }
+
+/* ---------- sounds (Web Audio, made here: no new files) ---------- */
+const snd = (k, v) => { const A = AU; if (!A.ctx || A.ctx.state !== 'running') return; const now = A.ctx.currentTime; MN.sl = MN.sl || {}; if (MN.sl[k] && now - MN.sl[k] < .04) return; MN.sl[k] = now; v = v || 1;
+  try {
+    if (k === 'clink') { A.noise(.07, .45 * v, 'bandpass', 3200, 1800, 3); A.tone('square', 1700, 1150, .06, .1 * v); A.tone('triangle', 2600, 2400, .09, .05 * v, .01); }
+    else if (k === 'dull') { A.noise(.09, .35, 'lowpass', 900, 300, 1); A.tone('triangle', 240, 170, .09, .12); }
+    else if (k === 'crumble') { A.noise(.32, .7, 'lowpass', 1400, 120, 1); A.tone('sine', 95, 40, .28, .35); A.noise(.18, .3, 'bandpass', 2400, 900, 2, .06); }
+    else if (k === 'ore') { A.tone('sine', 988, 988, .1, .14); A.tone('sine', 1319, 1319, .12, .12, .07); }
+    else if (k === 'rare') { A.tone('sine', 988, 988, .12, .14); A.tone('sine', 1319, 1319, .14, .13, .08); A.tone('sine', 1760, 1760, .3, .12, .16); A.tone('triangle', 2637, 2637, .35, .05, .22); }
+  } catch (e) {} };
+MN.snd = snd;
+
+/* ---------- placement on the ground of each world map ---------- */
+function placeRocks(L, st) {
+  if (!st || !st.w || st.r == null || st.hub || L.i === X.LOBBY || L.i === X.HALL) return 0;
+  const w = L.w, h = L.h, t = L.t, at = (x, y) => (x < 0 || x >= w || y < 0 || y >= h) ? 0 : t[y * w + x], rng = mulberry(L.i * 7919 + 31);
+  const busy = []; for (const a of L.arenas) busy.push([a.x0 - 32, a.x1 + 32]);
+  for (const o of [].concat(L.cps || [], L.chests || [], L.props || [], L.signs || [], L.traps || [])) busy.push([o.x - 40, o.x + 40]);
+  const free = x => !busy.some(b => x >= b[0] && x <= b[1]);
+  const cand = [];
+  for (let x = 22; x < w - 24; x++) for (let y = 3; y < h - 1; y++) {
+    if (at(x, y) !== 1) continue; if (at(x, y - 1) !== 0) break;
+    if (at(x, y - 2) === 0 && at(x, y - 3) === 0 && at(x - 1, y) === 1 && at(x + 1, y) === 1 && at(x - 1, y - 1) === 0 && at(x + 1, y - 1) === 0 && free(x * 16 + 8)) cand.push([x, y]);
+    break; }
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const tmp = cand[i]; cand[i] = cand[j]; cand[j] = tmp; }
+  const want = 5 + Math.min(3, st.r >> 2), Wt = rockWeights(st.r), keys = RKORD.filter(k => Wt[k] > 0), tot = keys.reduce((a, k) => a + Wt[k], 0), got = [];
+  for (const [x, y] of cand) { if (got.length >= want) break; if (got.some(g => Math.abs(g[0] - x) < 9)) continue; got.push([x, y]); }
+  got.sort((a, b) => a[0] - b[0]);
+  got.forEach(([x, y], n) => { let r = rng() * tot, k = keys[0]; for (const kk of keys) { r -= Wt[kk]; if (r < 0) { k = kk; break; } }
+    if (n === 0 && st.r <= 1) k = 'stone'; if (n === 1 && st.r === 0) k = 'copper';
+    L.props.push({ k: 'rk_' + k + '0', rk: k, x: x * 16 + 8, y: y * 16, hp: ROCK[k].hp, rt: 0 }); });
+  return got.length; }
+MN.place = placeRocks;
+{ const ol0 = RB.onLevel; RB.onLevel = function (L, st) { if (ol0) ol0.apply(this, arguments);
+    try { MN.ensure(); const n = placeRocks(L, st); MN.n = n; const m = WSm();
+      if (n && !m.hint && G.state !== 'title') { m.hint = 1; setTimeout(() => note('item', TR('Mining rocks!', 'Batu tambang!'), TR('Hit a rock with attacks to mine it. Your pickaxe is in Tio\'s Mining tab.', 'Pukul batu dengan serangan untuk menambang. Beliung ada di tab Tambang milik Tio.'), 'rbpk:' + (curPick() || 'pk_wood')), 1500); }
+    } catch (e) { console.error('[MINE] place', e); } }; }
+
+/* ---------- hitting a rock ---------- */
+let HIT = null, HITA = null;
+{ const HT = Player.prototype.hitTest; Player.prototype.hitTest = function (a) { const prev = HIT, pa = HITA; HIT = this; HITA = a; try { return HT.apply(this, arguments); } finally { HIT = prev; HITA = pa; } }; }
+{ const BP = window.breakProp; window.breakProp = function (p) { if (p && p.rk) { try { mineHit(p, HIT); } catch (e) { console.error('[MINE] hit', e); } return; } return BP.apply(this, arguments); }; }
+const tipT = {};
+function tip(key, s, x, y, col) { if (tipT[key] && G.time - tipT[key] < 90) return; tipT[key] = G.time; label(s, x, y, col || '#ffd27a'); }
+function stoneFx(p, n, sp) { const R = ROCK[p.rk]; sparks(p.x, p.y - 7, n, 'stone', sp || 2); if (SAVE.set.q > 0) { const c = ['#ffffff', R.fleck, R.base]; for (let i = 0; i < Math.ceil(n / 2 * G.pq); i++) { const a = rnd(Math.PI, TAU), v = rnd(.6, sp || 2); pt(p.x + rnd(-4, 4), p.y - 6, Math.cos(a) * v, Math.sin(a) * v - .4, rndi(14, 26), c, chance(.4) ? 2 : 1, .14, 0); } } }
+function swing(p, pid) { if (!(SAVE.set.q > 0) && RB.obj.length > 60) return; RB.obj.push({ k: 'rkpick', x: p.x, y: p.y, t: 0, pid, upd(o) { if (o.t > 12) o.dead = 1; },
+  draw(c, o) { const s = SPR['rk_pick_' + o.pid]; if (!s) return; const k = Math.min(1, o.t / 6), a = -1.3 + k * 1.7; c.save(); c.translate(Math.round(o.x + 2), Math.round(o.y - 20)); c.rotate(a); c.globalAlpha = o.t > 8 ? 1 - (o.t - 8) / 5 : 1; c.drawImage(s, -3, -12); c.restore(); c.globalAlpha = 1; } }); }
+function fly(p, id, n, who) { const s = X.matSpr(id); RB.obj.push({ k: 'rkore', x: p.x, y: p.y - 10, t: 0, x0: p.x, y0: p.y - 10, id, upd(o) { const q = who && who.alive ? who : X.me(); if (!q) { o.dead = 1; return; } const k = Math.min(1, o.t / 34), e = k * k * (3 - 2 * k);
+      o.x = o.x0 + (q.x - o.x0) * e; o.y = o.y0 + (q.y - 18 - o.y0) * e - Math.sin(k * Math.PI) * 26; if (SAVE.set.q > 0 && o.t % 3 === 0) pt(o.x, o.y, rnd(-.2, .2), rnd(-.3, .1), 12, [X.MAT[id].col, '#ffffff'], 1, 0, 1);
+      if (k >= 1) { o.dead = 1; sparks(o.x, o.y, 6, 'gold', 1.4); } },
+    draw(c, o) { if (s) c.drawImage(s, Math.round(o.x - 5), Math.round(o.y - 5)); } }); }
+function reward(p, who) { const R = ROCK[p.rk], got = []; let y = p.y - 22;
+  for (const [id, a, b] of R.drop) { let n = rndi(a, b); const B = who && who.s && who.s.wx; if (n > 0 && B && B.mat && chance(Math.min(.5, B.mat))) n++; if (n <= 0) continue; X.give(id, n); got.push([id, n]); }
+  got.forEach(([id, n], i) => { setTimeout(() => { try { if (G.state === 'play' && !p._gone) fly(p, id, n, who); } catch (e) {} }, i * 140); label('+' + n + ' ' + oreName(id), p.x, y - i * 9, RCOLq(id)); });
+  try { gainExp(R.exp); } catch (e) {} try { X.ev('mine'); X.ev('mine_' + p.rk); } catch (e) {}
+  snd(R.glow ? 'rare' : 'ore'); if (R.glow) { ring(p.x, p.y - 8, p.rk === 'lumen' ? 'white' : 'ice'); if (p.rk === 'lumen') note('legend', TR('Rare find!', 'Temuan langka!'), oreName('mn_lumen'), 'wi:m:mn_lumen'); }
+  MN.dirty = 1; }
+const RCOLq = id => { const q = X.MAT[id] ? X.MAT[id].q : 0; return X.RCOL[q] || '#ffffff'; };
+function mineHit(p, who) {
+  if (!who || p.dead) return;                                  /* only a hero's own swing mines (no projectiles, no traps) */
+  if (who.hs) { if (who.hs.has(p)) return; who.hs.add(p); }     /* one hit per swing */
+  const R = ROCK[p.rk], local = !NET.on || who === X.me();
+  if (NET.on && NET.role === 'guest') { tip('net', TR('Mining: solo, same-device co-op or host', 'Menambang: solo, co-op 1 HP, atau host'), p.x, p.y - 26); return; }
+  if (!local) { snd('dull'); stoneFx(p, 2, 1); return; }
+  const id = curPick(), m = WSm();
+  if (!id) { snd('dull'); stoneFx(p, 2, 1); tip('nopk', TR('You need a pickaxe (Tio)', 'Butuh beliung (Tio)'), p.x, p.y - 26); return; }
+  if ((m.pk[id] | 0) <= 0) { snd('dull'); tip('brk', TR('Pickaxe broken: repair at Tio', 'Beliung rusak: perbaiki di Tio'), p.x, p.y - 26, '#ff8a6a'); return; }
+  const P = PICK[id];
+  if (P.pow < R.hard) { snd('clink', .7); sparks(p.x, p.y - 8, 4, 'spark', 1.6); const need = minPickFor(R.hard); tip('hard' + p.rk, TR('Too hard: needs ', 'Terlalu keras: butuh ') + (need ? pickName(need) : '?'), p.x, p.y - 26, '#ff8a6a'); return; }
+  const a = HITA || {}, strong = !!(a.fin || a.spc || a.heavy), dmg = Math.max(1, Math.round(P.dmg * (strong ? 1.5 : 1)));
+  p.hp -= dmg; m.pk[id] = Math.max(0, (m.pk[id] | 0) - 1); MN.dirty = 1; if (p.x0 == null) p.x0 = p.x; p.sh = 8;
+  snd('clink'); stoneFx(p, 6, 2.2); swing(p, id); G.shake = Math.max(G.shake || 0, 1.2); G.hitStop = Math.max(G.hitStop || 0, 1);
+  const left = m.pk[id];
+  if (left === 0) { label(TR('PICKAXE BROKE!', 'BELIUNG RUSAK!'), who.x, who.y - 34, '#ff6a5a'); snd('dull'); }
+  else if (left <= Math.ceil(P.dur * .15) && left % 5 === 0) label(pickName(id) + ' ' + left + '/' + P.dur, who.x, who.y - 34, '#ffb07a');
+  if (p.hp <= 0) { p.dead = true; p.hp = 0; p.rt = G.time + R.res * 60; snd('crumble'); stoneFx(p, 14, 2.8); dust(p.x, p.y, 8); G.shake = Math.max(G.shake || 0, 2.5); reward(p, who); }
+  else { const f = p.hp / R.hp; p.k = 'rk_' + p.rk + (f <= .34 ? 2 : f <= .67 ? 1 : 0); } }
+MN.hit = mineHit;
+
+/* ---------- respawn, sparkle and glow ---------- */
+{ const wt0 = RB.worldTick; RB.worldTick = function (L) { if (wt0) wt0.apply(this, arguments);
+    if (!G.props || !G.props.length) return; const sim = !(NET.on && NET.role === 'guest'), q = SAVE.set.q > 0, cx = G.cam.x, vw = G.VW;
+    for (const p of G.props) { if (!p.rk) continue;
+      if (p.sh > 0) { p.sh--; p.x = p.x0 + (p.sh ? ((p.sh & 2) ? 1 : -1) : 0); }
+      if (p.dead) { if (sim && p.rt && G.time >= p.rt) { p.dead = false; p.hp = ROCK[p.rk].hp; p.k = 'rk_' + p.rk + '0'; p.rt = 0; dust(p.x, p.y, 6); if (q) sparks(p.x, p.y - 8, 5, 'stone', 1.2); } continue; }
+      if (q && ROCK[p.rk].glow && p.x > cx - 20 && p.x < cx + vw + 20 && (G.time + p.x) % (p.rk === 'lumen' ? 9 : 16) === 0) pt(p.x + rnd(-8, 8), p.y - rnd(4, 14), rnd(-.15, .15), rnd(-.5, -.2), 22, [ROCK[p.rk].fleck, '#ffffff'], 1, -.004, 1); } }; }
+{ const wd0 = RB.worldDraw; RB.worldDraw = function (c, L) { if (wd0) wd0.apply(this, arguments); if (!(SAVE.set.q > 0) || !G.props) return;
+    const cx = G.cam.x, vw = G.VW; c.globalCompositeOperation = 'lighter';
+    for (const p of G.props) { if (!p.rk || p.dead) continue; const R = ROCK[p.rk]; if (!R.glow || p.x < cx - 30 || p.x > cx + vw + 30) continue; const g = glowSpr(R.glow); c.globalAlpha = (p.rk === 'lumen' ? .55 : .35) + Math.sin((G.time + p.x) * .06) * .12; c.drawImage(g, Math.round(p.x - 20), Math.round(p.y - 28)); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }; }
+
+/* ---------- first pickaxe: every player starts with a wooden one ---------- */
+MN.ensure = function () { try { const m = WSm(); if (!m.start) { m.start = 1; if (!m.pk.pk_wood) m.pk.pk_wood = PICK.pk_wood.dur; if (!m.eq) m.eq = 'pk_wood'; } } catch (e) {} };
+MN.ensure();
+{ const lg0 = window.loadGame; if (lg0) window.loadGame = function () { const r = lg0.apply(this, arguments); MN.ensure(); return r; }; }
+
+/* =====================================================================
+   TIO · TAB "TAMBANG"
+   ===================================================================== */
+const QCOL = i => QUAL[i][3];
+const stLine = id => { const g = X.GEAR[id], s = g.st, out = []; if (g.slot === 'sword') out.push('Damage ' + SWORDS[id].atk); if (s.def) out.push(TR('Defense ', 'Defense ') + s.def); if (s.hp) out.push('HP +' + s.hp);
+  if (SWORDS[id] && SWORDS[id].crit) out.push(TR('Critical +', 'Kritikal +') + Math.round(SWORDS[id].crit * 100) + '%'); if (s.crit) out.push(TR('Critical +', 'Kritikal +') + Math.round(s.crit * 100) + '%'); if (s.gold) out.push('Gold +' + Math.round(s.gold * 100) + '%'); if (s.holy) out.push(TR('Light heal', 'Cahaya pulih') + ' ' + Math.round(s.holy * 100) + '%');
+  if (SWORDS[id] && SWORDS[id].elem === 'ice') out.push(TR('Ice: chills', 'Es: membekukan')); return out.join(' · '); };
+function minePanel() { MN.ensure(); const U = MWU.ui, sub = U.mtab || 'pick', m = WSm(); let h = '';
+  if (U.greet) h += X.npc('tio', 'Tio', TR('Bring me ore from the rocks out there. Better pickaxe, harder rock, better steel.', 'Bawakan bijih dari batu-batu di luar sana. Beliung makin bagus, batu makin keras, baja makin hebat.'));
+  h += X.tabs([['forge', TR('Forge', 'Tempa')], ['up', 'Upgrade'], ['bag', TR('Materials', 'Material')], ['mine', TR('Mining', 'Tambang')]], 'mine', 'wttab');
+  h += `<div class="row wseg">${X.B_('rbmt:pick', TR('Pickaxes', 'Beliung'), 'seg sm ' + (sub === 'pick' ? 'on' : ''))}${X.B_('rbmt:gear', TR('Mineral gear', 'Perlengkapan mineral'), 'seg sm ' + (sub === 'gear' ? 'on' : ''))}${X.B_('rbmt:rock', TR('Rocks guide', 'Panduan batu'), 'seg sm ' + (sub === 'rock' ? 'on' : ''))}</div>`;
+  if (sub === 'pick') { const cur = curPick(); h += `<p class="rbm-note">${TR('The equipped pickaxe mines every rock you hit. Each hit costs 1 durability.', 'Beliung yang dipasang dipakai setiap kali kamu memukul batu. Setiap pukulan mengurangi 1 ketahanan.')}</p><ul class="items wl">`;
+    for (const id of PKORD) { const P = PICK[id], own = m.pk[id] != null, d = m.pk[id] | 0, on = cur === id, can = X.can(P.rc), rocks = RKORD.filter(k => ROCK[k].hard <= P.pow).map(k => TR(...ROCK[k].n)).join(', ');
+      const bar = own ? `<span class="rbm-bar"><i style="width:${Math.round(d / P.dur * 100)}%;background:${d / P.dur > .3 ? '#8ae04a' : '#ff8a5a'}"></i></span>` : '';
+      let act = ''; if (!own) act = X.B_('rbpkc:' + id, TR('Forge', 'Tempa'), 'pri', !can);
+      else { act = on ? `<span class="tag">${t('equipped')}</span>` : X.B_('rbpke:' + id, t('equip'), 'pri'); if (d < P.dur) { const rc = repairCost(id); act += X.B_('rbpkr:' + id, img('coin', 'ci') + rc + ' ' + TR('Repair', 'Perbaiki'), '', SAVE.gold < rc); } }
+      h += `<li class="wr${own ? ' own' : ''}${on ? ' on' : ''}" style="--rc:${X.RCOL[P.q]}">${tile('rbpk:' + id)}<div class="tx"><b style="color:${X.RCOL[P.q]}">${esc(pickName(id))}</b><small>${TR('Power', 'Kekuatan')} ${P.pow} · Damage ${P.dmg} · ${TR('Durability', 'Ketahanan')} ${own ? d + '/' : ''}${P.dur}${bar}<br>${TR('Mines: ', 'Menambang: ')}${esc(rocks)}</small>${own ? '' : X.chips(P.rc)}</div><div class="acts">${act}</div></li>`; }
+    h += '</ul>'; }
+  else if (sub === 'gear') { h += `<p class="rbm-note">${TR('Every forge rolls a quality: ', 'Setiap tempaan mendapat kualitas acak: ')}${QUAL.map((q, i) => `<b style="color:${q[3]}">${TR(q[0], q[1])} ×${q[2]}</b>`).join(' · ')}. ${TR('Mineral gear never wears out.', 'Perlengkapan mineral tidak aus.')}</p>`;
+    for (const Mt of METAL) { h += `<h4 class="rbm-h">${esc(TR(Mt.n[0], Mt.n[1]))}</h4><ul class="items wl">`;
+      for (const s of ['sword', 'armor', 'helm']) { const id = 'mg_' + s + '_' + Mt.k, G0 = MG[id], own = X.owned(id), qi = qOf(id), R = own ? rerollCost(id) : G0.rc, ic = s === 'sword' ? 'sword:' + id : s === 'armor' ? 'armor:' + id : 'wi:g:' + id;
+        const act = own ? `<span class="tag" style="color:${QCOL(qi)}">${esc(qName(id))}</span>` + X.B_('rbmre:' + id, TR('Reforge quality', 'Tempa ulang kualitas'), '', !X.can(R) || qi >= 4) : X.B_('rbmc:' + id, TR('Forge', 'Tempa'), 'pri', !X.can(R));
+        h += `<li class="wr${own ? ' own' : ''}" style="--rc:${own ? QCOL(qi) : X.RCOL[Mt.q]}">${tile(ic)}<div class="tx"><b style="color:${X.RCOL[Mt.q]}">${esc(X.GEAR[id].n)}</b><small>${esc(stLine(id))} · ${TR('Durability: never wears out', 'Ketahanan: tidak aus')}${own ? '' : '<br>' + TR('Base stats, quality multiplies them.', 'Statistik dasar, dikali kualitas.')}</small>${(own && qi >= 4) ? '' : X.chips(R)}</div><div class="acts">${act}</div></li>`; }
+      h += '</ul>'; } }
+  else { h += `<p class="rbm-note">${TR('Rocks stand on the ground of the 50 world maps. A mined rock comes back after a while.', 'Batu ada di tanah 50 map dunia. Batu yang sudah ditambang muncul lagi setelah beberapa saat.')}</p><ul class="items wl">`;
+    for (const k of RKORD) { const R = ROCK[k], need = minPickFor(R.hard), regs = []; for (let r = 0; r < 10; r++) if (rockWeights(r)[k] > 0) regs.push(r + 1);
+      h += `<li class="wr" style="--rc:${R.fleck}">${tile('rbrk:' + k)}<div class="tx"><b style="color:${R.fleck}">${esc(TR(...R.n))}</b><small>HP ${R.hp} · ${TR('Hardness', 'Kekerasan')} ${R.hard} (${esc(pickName(need))}) · ${TR('Respawn', 'Muncul lagi')} ${R.res}${TR('s', ' dtk')}<br>${TR('Drops: ', 'Hasil: ')}${R.drop.map(d => esc(oreName(d[0])) + ' ' + (d[1] === d[2] ? d[1] : d[1] + '-' + d[2])).join(', ')} · ${TR('Regions ', 'Wilayah ')}${regs.length === 10 ? '1-10' : regs[0] + '-' + regs[regs.length - 1]}</small></div><div class="acts"><span class="tag">×${X.have(R.drop[0][0])}</span></div></li>`; }
+    h += '</ul>'; }
+  return X.panel('wi:s:ingot', TR('Tio the Master Blacksmith', 'Tio, Master Blacksmith'), h); }
+MN.panel = minePanel;
+{ const S0 = UI.S.wtio; UI.S.wtio = function () { if (MWU.ui && MWU.ui.ttab === 'mine') { try { return minePanel(); } catch (e) { console.error('[MINE] panel', e); MWU.ui.ttab = 'forge'; } }
+    let h = S0.apply(this, arguments); try { const a = h.indexOf('<div class="row wtabs">'); if (a >= 0) { const b = h.indexOf('</div>', a); if (b > a) h = h.slice(0, b) + X.B_('wttab:mine', TR('Mining', 'Tambang'), 'seg') + h.slice(b); } } catch (e) {} return h; }; }
+Object.assign(UIX, {
+  rbmt(k) { MWU.ui.mtab = k; MWU.ui.greet = 0; this.show('wtio'); },
+  rbpkc(id) { const P = PICK[id], m = WSm(); if (!P || m.pk[id] != null || !X.can(P.rc)) return; X.pay(P.rc); m.pk[id] = P.dur; m.eq = id; X.ev('craft'); saveGame(); snd('ore');
+    MWU.forgeFx ? MWU.forgeFx('mn_iron', 0, () => { UI.note('legend', { t: TR('Forged', 'Berhasil ditempa'), s: pickName(id), ic: 'rbpk:' + id }); if (UI.cur === 'wtio') UI.show('wtio'); }) : this.show('wtio'); },
+  rbpke(id) { const m = WSm(); if (m.pk[id] == null) return; m.eq = id; saveGame(); AU.sfx('equip'); this.show('wtio'); },
+  rbpkr(id) { const m = WSm(), P = PICK[id]; if (!P || m.pk[id] == null) return; const c = repairCost(id); if (SAVE.gold < c || c <= 0) return; SAVE.gold -= c; m.pk[id] = P.dur; saveGame(); snd('clink'); UI.note('item', { t: TR('Repaired', 'Diperbaiki'), s: pickName(id) + ' ' + P.dur + '/' + P.dur, ic: 'rbpk:' + id }); this.show('wtio'); },
+  rbmc(id) { const G0 = MG[id]; if (!G0 || X.owned(id) || !X.can(G0.rc)) return; X.pay(G0.rc); const q = rollQ(); WSm().ql[id] = q; X.grant(id);
+    const w = X.WS(), who = MWU.ui.who || SAVE.char; if (G0.slot === 'helm' && !w.eq[who].helm) w.eq[who].helm = id;
+    X.ev('craft'); saveGame(); X.refreshHeroes();
+    MWU.forgeFx(id, 0, () => { UI.note(q >= 3 ? 'legend' : 'item', { t: TR('Forged', 'Berhasil ditempa') + ' · ' + TR(QUAL[q][0], QUAL[q][1]), s: X.GEAR[id].n, ic: G0.slot === 'sword' ? 'sword:' + id : G0.slot === 'armor' ? 'armor:' + id : 'wi:g:' + id }); if (q >= 3) snd('rare'); if (UI.cur === 'wtio') UI.show('wtio'); }); },
+  rbmre(id) { const G0 = MG[id]; if (!G0 || !X.owned(id)) return; const R = rerollCost(id), m = WSm(), old = qOf(id); if (old >= 4 || !X.can(R)) return; X.pay(R);
+    const q = Math.max(old, rollQ()); m.ql[id] = q; saveGame(); X.refreshHeroes();
+    MWU.forgeFx(id, 0, () => { UI.note(q > old ? 'legend' : 'item', { t: q > old ? TR('Quality up!', 'Kualitas naik!') : TR('Quality kept', 'Kualitas tetap'), s: X.GEAR[id].n, ic: G0.slot === 'sword' ? 'sword:' + id : G0.slot === 'armor' ? 'armor:' + id : 'wi:g:' + id }); if (UI.cur === 'wtio') UI.show('wtio'); }); } });
+
+/* the bag shows the pickaxe line, and the mineral list names Mining as the source */
+const css = document.createElement('style'); css.textContent = `
+.rbm-note{margin:4px 2px 6px;font:11px/1.4 var(--body);color:#cfc2a6}
+.rbm-h{margin:8px 2px 2px;font:10px var(--disp);letter-spacing:.08em;color:#ffe27a}
+.rbm-bar{display:inline-block;width:46px;height:5px;margin-left:6px;vertical-align:middle;background:#1a1224;box-shadow:0 0 0 1px #3a2e58}.rbm-bar i{display:block;height:100%}
+`; document.head.appendChild(css);
+}
+/* ---------- 93b-visual.js ---------- */
+/* =====================================================================
+   VISUAL TOUCHES (major update) · light, cheap, preset aware
+   · impact light: every hero hit lights up the spot for a few frames
+     (Medium and High), coloured by the hero's arc / element
+   · living air: slow motes of light, dust or embers drift through the
+     world maps in the colour of the region (High only)
+   Both draw cached glow sprites (no gradients per frame), skip anything
+   off screen and keep a hard cap, so Low phones pay nothing.
+   ===================================================================== */
+{
+const VX = RB.VIS = { hits: [], motes: [] };
+const GL = {};
+const glow = col => { if (GL[col]) return GL[col]; const c = mkCanvas(32, 32), x = ctx2d(c), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, col); g.addColorStop(.35, col.replace(/rgb\(([^)]+)\)/, 'rgba($1,.45)')); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return GL[col] = c; };
+const ARCC = { sam: 'rgb(255,190,110)', sya: 'rgb(150,210,255)', fire: 'rgb(255,140,60)', ice: 'rgb(140,230,255)', dark: 'rgb(200,140,255)', gold: 'rgb(255,226,122)', shadow: 'rgb(190,120,255)', bolt: 'rgb(255,240,120)', white: 'rgb(255,255,255)' };
+const REGC = ['rgb(200,255,160)', 'rgb(200,240,200)', 'rgb(190,150,255)', 'rgb(220,245,255)', 'rgb(255,220,150)', 'rgb(255,150,80)', 'rgb(255,190,170)', 'rgb(200,140,255)', 'rgb(255,250,210)', 'rgb(255,200,110)'];
+const q = () => SAVE.set.q | 0;
+
+{ const ad0 = RB.afterDeal; RB.afterDeal = function (pl, e, a, B, p, dealt) { if (ad0) ad0.apply(this, arguments);
+    try { if (q() < 1 || !(dealt > 0)) return; if (VX.hits.length >= 10) VX.hits.shift(); const x = p ? p[0] : e.x, y = p ? p[1] : e.y - (e.h || 16) / 2, arc = (pl.s && pl.s.sw && (pl.s.sw.elem || pl.s.sw.arc)) || pl.arc || pl.ch;
+      VX.hits.push({ x, y, t: 0, l: pl._rbCrit || (a && (a.fin || a.spc)) ? 12 : 7, s: pl._rbCrit ? 1.6 : 1, c: ARCC[arc] || ARCC.white }); } catch (er) {} }; }
+
+const st = () => G.lvl && STAGES[G.lvl.i];
+{ const wt0 = RB.worldTick; RB.worldTick = function (L) { if (wt0) wt0.apply(this, arguments);
+    for (let i = VX.hits.length - 1; i >= 0; i--) if (++VX.hits[i].t > VX.hits[i].l) VX.hits.splice(i, 1);
+    const S = st(), M = VX.motes; if (q() < 2 || !S || !S.w || S.r == null || G.state !== 'play') { if (M.length) M.length = 0; return; }
+    const cx = G.cam.x, cy = G.cam.y, vw = G.VW, vh = G.VH;
+    while (M.length < 14) M.push({ x: cx + rnd(0, vw), y: cy + rnd(0, vh), vx: rnd(-.12, .12), vy: rnd(-.18, -.04), ph: rnd(TAU), s: chance(.25) ? 2 : 1 });
+    for (const m of M) { m.x += m.vx + Math.sin((G.time + m.ph * 40) * .02) * .08; m.y += m.vy; m.ph += .01;
+      if (m.x < cx - 10 || m.x > cx + vw + 10 || m.y < cy - 10 || m.y > cy + vh + 10) { m.x = cx + rnd(0, vw); m.y = cy + vh + rnd(0, 8); } } }; }
+
+{ const wd0 = RB.worldDraw; RB.worldDraw = function (c, L) { if (wd0) wd0.apply(this, arguments);
+    try { if (q() < 1) return; c.globalCompositeOperation = 'lighter';
+      for (const h of VX.hits) { const k = 1 - h.t / h.l, g = glow(h.c), r = Math.round(14 * h.s * (1 + h.t / h.l * .6)); c.globalAlpha = .5 * k; c.drawImage(g, Math.round(h.x - r), Math.round(h.y - r), r * 2, r * 2); }
+      const S = st(); if (VX.motes.length && S && S.r != null) { const col = REGC[S.r] || REGC[0], g = glow(col);
+        for (const m of VX.motes) { const a = .35 + Math.sin(m.ph * 3) * .25; c.globalAlpha = a * .6; c.drawImage(g, Math.round(m.x - 4), Math.round(m.y - 4), 8, 8); c.globalAlpha = a; c.fillStyle = col; c.fillRect(Math.round(m.x), Math.round(m.y), m.s, m.s); } }
+    } catch (e) {} c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }; }
+{ const sl0 = window.startLevel; window.startLevel = async function () { VX.hits.length = 0; VX.motes.length = 0; return sl0.apply(this, arguments); }; }
+}
+/* ---------- 94-fixes.js ---------- */
+/* =====================================================================
+   STABILITY FIXES (major update)
+   1. A summoned or spawned enemy whose art sheet was not baked for this
+      level (Enemy.anim: S undefined) crashed the frame loop. The loader
+      now bakes summon arts (build hook 8); as a safety net the missing
+      sheet is baked on the spot.
+   ===================================================================== */
+{ const sp0 = window.spawnEnemy;
+  window.spawnEnemy = function (type, x, y, o) { const c = ENEMY[type];
+    if (c && !c.dragon && !c.vk && c.art && !ESHEET[c.art]) {
+      try { const B = enemyArtJob(c.art); let n = 0; while (!bakeStep(B, 4096) && n++ < 4000); ESHEET[c.art] = sheetOf(B); console.warn('[FIX] baked missing enemy art', c.art); }
+      catch (e) { console.warn('[FIX] could not bake art for', type, e); } }
+    return sp0.apply(this, arguments); }; }
+
+/* 2. Touch controls that sometimes stopped responding. If the browser loses a
+      pointerup (an overlay, a full-screen switch or a system gesture in the
+      middle of a touch), the joystick or a button stayed "held" by a finger
+      that no longer exists: the joystick then refused every new touch.
+      When the last finger leaves the screen nothing can still be held, so
+      every stale touch state is released; and a joystick finger that has been
+      silent for 1.5 s gives the stick to a new touch on the left half. */
+{ let jmove = 0;
+  const releaseAll = () => { try { const P = UI.ptr || {}; for (const k in P) IN.release(0, P[k]); if (IN.tj.id !== -1) { IN.tj.id = -1; IN.tj.mx = IN.tj.my = 0; } UI.touchReset && UI.touchReset(); } catch (e) {} };
+  RB.touchRelease = releaseAll;
+  const end = e => { if (e.touches && e.touches.length === 0) releaseAll(); };
+  addEventListener('touchend', end, { capture: true, passive: true }); addEventListener('touchcancel', end, { capture: true, passive: true });
+  addEventListener('pointermove', e => { if (e.pointerId === IN.tj.id) jmove = performance.now(); }, { capture: true, passive: true });
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || IN.tj.id === -1 || IN.tj.id === e.pointerId) return; if (performance.now() - jmove < 1500) return;
+    try { const T = document.getElementById('touch'); if (!T || !T.contains(e.target) || e.target.closest('[data-k]')) return; const r = UI.tchRect(), L = toLogical(e.clientX, e.clientY); if (L[0] - r.left < r.width * .5) { IN.tj.id = -1; IN.tj.mx = IN.tj.my = 0; } } catch (er) {} }, { capture: true, passive: true });
+  addEventListener('pointerdown', e => { if (e.pointerId === IN.tj.id) jmove = performance.now(); }, { passive: true }); }
+
+/* 3. Progress kept when the phone closes the game: when the page is hidden
+      (home button, app switch, screen off) any change not yet written is
+      saved at once. The cloud copy is already flushed by the game itself. */
+{ const flushLocal = () => { try { if (typeof SAVE === 'undefined') return; if (JSON.stringify(SAVE) !== MEM) saveGame(); } catch (e) {} };
+  RB.flushLocal = flushLocal;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLocal(); });
+  addEventListener('pagehide', flushLocal);
+  setInterval(() => { if (typeof G !== 'undefined' && G.state === 'play') flushLocal(); }, 45000); }
 /* ---------- 95-fullscreen.js ---------- */
 /* =====================================================================
    FULL SCREEN FROM THE FIRST TOUCH
