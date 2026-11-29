@@ -11936,6 +11936,30 @@ css.textContent += `
 .rbps{flex-wrap:wrap;gap:5px}.rbps-h{margin:-2px 0 6px}
 html.rb-pfs,html.rb-pfs body{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
 `;
+
+/* =====================================================================
+   TINTED SPRITES (hit flash, Hall of Legends statues)
+   drawSprite with a colour copied the frame out of the big sprite sheet
+   into a small scratch canvas and filled it, on every call. On Android
+   Chrome the big sheet lives on the GPU and the small canvas on the CPU,
+   so every call pulled pixels back from the GPU. The Hall of Legends
+   draws its nine statues that way on every frame (18 calls), which on a
+   phone can fall to a few frames per second.
+   Now each tinted frame is made once per sheet, frame and colour, kept,
+   and drawn as a ready image. Same pixels.
+   ===================================================================== */
+{ const D0 = window.drawSprite, TC = new WeakMap(), MAXF = 160;
+  window.drawSprite = function (ctx, S, a, t, x, y, face, flash, alpha) {
+    if (!flash || !S || !S.cv || typeof flash !== 'string') return D0.apply(this, arguments);
+    let M = TC.get(S); if (!M) { M = new Map(); TC.set(S, M); }
+    const f = animFrame(S, a, t), key = f + '|' + flash; let cv = M.get(key);
+    if (!cv) { cv = mkCanvas(S.fw, S.fh); const c2 = ctx2d(cv), sx = (f % S.cols) * S.fw, sy = (f / S.cols | 0) * S.fh;
+      c2.drawImage(S.cv, sx, sy, S.fw, S.fh, 0, 0, S.fw, S.fh); c2.globalCompositeOperation = 'source-atop'; c2.fillStyle = flash; c2.fillRect(0, 0, S.fw, S.fh);
+      M.set(key, cv); if (M.size > MAXF) M.delete(M.keys().next().value); }
+    x = Math.round(x); y = Math.round(y); if (alpha !== undefined) ctx.globalAlpha = alpha;
+    if (face < 0) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(cv, -S.ox, -S.oy); ctx.restore(); }
+    else ctx.drawImage(cv, x - S.ox, y - S.oy);
+    if (alpha !== undefined) ctx.globalAlpha = 1; }; }
 /* ---------- 97-admin-config.js ---------- */
 /* =====================================================================
    GAME CONTROL FROM THE ADMIN PANEL (client side)
