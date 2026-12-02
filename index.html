@@ -995,6 +995,89 @@ html:not(.wideW) .dsInv{grid-template-columns:minmax(0,1fr) minmax(180px,.8fr)}b
 @keyframes dsSpent{0%{transform:scale(1.25);box-shadow:0 0 0 2px var(--gold),0 0 18px var(--gold)}100%{transform:none;box-shadow:none}}
 @media (prefers-reduced-motion:reduce){#dsAsk,.dsAskB,.res .g.dsSpent{animation:none}}
 </style>
+<style id="ds4-css">
+/* ===================== DS4 | account dialog and Account page ===================== */
+#dsac{position:fixed;inset:0;z-index:300;display:none;align-items:flex-start;justify-content:center;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+  padding:max(8px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));
+  user-select:text;-webkit-user-select:text;font-family:var(--f-text,sans-serif);color:var(--ivory,#f3ead7)}
+#dsac.on{display:flex}
+.dsac-bg{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 28%,rgba(46,8,13,.82) 0,rgba(6,3,4,.95) 68%)}
+.dsac-card{position:relative;width:min(580px,100%);margin:auto;padding:12px 18px 14px;background:linear-gradient(180deg,#1c0f14 0,#0b0608 100%);border:1px solid var(--line2,#6b4d26);border-radius:4px;
+  box-shadow:0 0 0 1px #000,0 0 0 4px rgba(230,182,92,.1),0 18px 60px rgba(0,0,0,.7);animation:dsacIn .18s ease-out both}
+@keyframes dsacIn{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.dsac-card{animation:none}}
+.dsac-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 6px}
+.dsac-h h2{margin:0;font-family:var(--dispT,Georgia,serif);font-weight:700;font-size:19px;line-height:1.2;letter-spacing:.03em;color:var(--gold,#e6b65c);text-shadow:0 1px 0 #000}
+.dsac-h p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--dim,#b3a391);max-width:60ch}
+#dsac button.dsac-x{flex:none;width:36px;height:36px;min-height:36px;margin:-4px -8px 0 0;padding:0;font-size:22px;line-height:1;background:none;border:1px solid transparent;box-shadow:none;color:var(--dim,#b3a391)}
+#dsac button.dsac-x:hover{color:var(--ivory,#f3ead7);border-color:var(--line2,#6b4d26);background:none}
+/* two stages of an account as two seals */
+.dsac-steps{list-style:none;display:flex;align-items:center;margin:2px 0 10px;padding:0}
+.dsac-steps li{display:flex;align-items:center;gap:9px;font-family:var(--f-sans,sans-serif);font-weight:600;font-size:13px;letter-spacing:.02em;color:#8d7f70}
+.dsac-steps li+li::before{content:'';flex:none;width:clamp(16px,6vw,46px);height:1px;margin:0 10px;background:linear-gradient(90deg,var(--line2,#6b4d26),rgba(107,77,38,.25))}
+.dsac-steps i{position:relative;z-index:0;flex:none;display:grid;place-items:center;width:28px;height:28px;font-style:normal;font-family:var(--f-disp,Georgia,serif);font-weight:700;font-size:11px;color:#8d7f70}
+.dsac-steps i::before{content:'';position:absolute;inset:4px;z-index:-1;transform:rotate(45deg);background:#0a0507;border:1px solid var(--line2,#6b4d26)}
+.dsac-steps li.on{color:var(--ivory,#f3ead7)}
+.dsac-steps li.on i{color:#1a0d05}
+.dsac-steps li.on i::before{background:linear-gradient(135deg,#ffe3a1,#e6b65c 55%,#a8762a);border-color:#fff1c9;box-shadow:0 0 12px rgba(230,182,92,.55)}
+.dsac-steps li.done{color:#c9b89e}
+.dsac-steps li.done i{color:#fff6e0}
+.dsac-steps li.done i::before{background:linear-gradient(135deg,#d42638,#7a0c18);border-color:var(--gold,#e6b65c);box-shadow:none}
+.dsac-steps li.done+li::before{background:linear-gradient(90deg,var(--gold,#e6b65c),var(--line2,#6b4d26))}
+/* fields */
+.dsac-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:end}
+.dsac-f{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}
+.dsac-f>span{font-family:var(--f-sans,sans-serif);font-weight:600;font-size:12.5px;letter-spacing:.02em;color:#e9cf9a}
+.dsac-in{position:relative;display:flex}
+#dsac .dsac-in input{flex:1;min-width:0;width:100%;height:42px;margin:0;padding:0 12px;font-family:var(--f-text,sans-serif);font-size:16px;color:var(--ivory,#f3ead7);background:#0a0507;border:1px solid var(--line2,#6b4d26);border-radius:3px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#dsac .dsac-in input::placeholder{color:#6f6257;font-size:13.5px}
+#dsac .dsac-in input:focus{outline:2px solid var(--gold,#e6b65c);outline-offset:0;border-color:var(--gold,#e6b65c)}
+#dsac .dsac-in input[type=password],#dsac .dsac-in input#ac_p,#dsac .dsac-in input#ac_p2,#dsac .dsac-in input#ac_o{padding-right:44px}
+#dsac button.dsac-eye{position:absolute;right:1px;top:1px;bottom:1px;width:42px;min-height:0;margin:0;padding:0;display:grid;place-items:center;background:none;border:0;box-shadow:none;color:#8d7f70}
+#dsac button.dsac-eye svg{width:20px;height:20px}
+#dsac button.dsac-eye.on{color:var(--gold-hi,#ffe3a1)}
+.dsac-ns{margin:0;min-height:42px;display:flex;align-items:center;font-family:var(--f-sans,sans-serif);font-weight:600;font-size:13px;color:var(--dim,#b3a391)}
+.dsac-ns.ok{color:#8ae0a0}.dsac-ns.bad{color:#ff9a8a}
+.dsac-ns.ok::before{content:'\2713';margin-right:6px}
+.dsac-str{display:flex;align-items:center;gap:10px;margin:8px 0 0}
+.dsac-str i{flex:none;position:relative;display:block;width:96px;height:5px;background:#0a0507;border-radius:3px;box-shadow:inset 0 0 0 1px #2e2018;overflow:hidden}
+.dsac-str i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:calc(var(--s,0) * 25%);background:#c2182b;border-radius:3px;transition:width .15s ease-out,background .15s}
+.dsac-str i[data-s="2"]::after{background:#e89a2a}.dsac-str i[data-s="3"]::after{background:#e6b65c}.dsac-str i[data-s="4"]::after{background:#8ae0a0}
+.dsac-str small{font-size:12.5px;color:var(--dim,#b3a391)}
+.dsac-msg{min-height:1.35em;margin:8px 0 0;font-size:14px;line-height:1.35}
+.dsac-msg.bad{color:#ff9a8a}.dsac-msg.ok{color:#8ae0a0}
+.dsac-p{margin:4px 0 0;font-size:14.5px;line-height:1.45;max-width:62ch}.dsac-p.ok{color:#bfeccb}.dsac-p b{color:var(--ivory,#f3ead7)}
+.dsac-warn{margin:8px 0 0;padding:6px 10px;border-left:3px solid #f3c868;background:rgba(243,200,104,.08);color:#ffe3a1;font-size:13.5px;line-height:1.4}
+.dsac-keep{margin:8px 0 0;font-size:13px;color:#9fdcb0}
+.dsac-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 0}
+#dsac .dsac-act button{margin:0}
+#dsac .dsac-act button.pri{min-height:42px;padding:0 22px;font-family:var(--f-sans,sans-serif);font-weight:700;font-size:15px;letter-spacing:.06em}
+#dsac button.dsac-link{min-height:36px;margin:0;padding:0 2px;background:none;border:0;box-shadow:none;font-family:var(--f-text,sans-serif);font-weight:400;font-size:14px;letter-spacing:0;color:var(--gold-hi,#ffe3a1);text-decoration:underline;text-underline-offset:3px}
+#dsac button.dsac-link:hover{background:none;color:#fff}
+.dsac-alt{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:10px 0 0;border-top:1px solid #2e2018}
+.dsac-alt small{font-size:12.5px;line-height:1.35;color:var(--dim,#b3a391)}
+#dsac button.dsac-gbtn{flex:none;display:inline-flex;align-items:center;gap:9px;min-height:40px;margin:0;padding:0 14px;font-family:var(--f-sans,sans-serif);font-weight:700;font-size:14px;letter-spacing:.02em;color:#1a0d05;background:linear-gradient(180deg,#fffaf0,#e8dcc4);border:1px solid #fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18),0 1px 0 #000;text-shadow:none}
+#dsac button.dsac-gbtn:hover:not(:disabled){background:linear-gradient(180deg,#fff,#f3ead7);border-color:#fff}
+.dsac-g{width:18px;height:18px;flex:none}
+@media (max-height:400px){.dsac-card{padding:8px 16px 10px}.dsac-h{margin-bottom:2px}.dsac-h h2{font-size:17px}.dsac-steps{margin:0 0 6px}#dsac .dsac-in input{height:38px}.dsac-ns{min-height:38px}.dsac-str{margin-top:6px}.dsac-msg{margin-top:5px}.dsac-act{margin-top:7px}.dsac-alt{margin-top:8px;padding-top:7px}}
+@media (max-width:520px){.dsac-grid{grid-template-columns:minmax(0,1fr)}.dsac-ns{min-height:0}.dsac-alt{flex-direction:column;align-items:flex-start}.dsac-steps li span{display:none}.dsac-steps li.on span{display:inline}}
+/* loading screen: sign in / register */
+#bootx .bx-btns button.go.alt{color:#ffe9b8;background:linear-gradient(180deg,#3a2a12 0,#211608 100%);border-color:var(--gold,#e6b65c);box-shadow:inset 0 1px 0 rgba(255,227,161,.25),0 0 0 1px #000;animation:none}
+#bootx .bx-btns button.ghost{padding:0 6px;background:none;border-color:transparent;box-shadow:none;font-family:var(--f-text,sans-serif);font-weight:400;font-size:13px;letter-spacing:.02em;color:#d9c9b0;text-decoration:underline;text-underline-offset:3px}
+/* Account page */
+.dsacp .acct b{font-family:var(--dispT,Georgia,serif);font-size:16px;letter-spacing:.03em}
+button.dsac-id{min-height:0;margin:0;padding:0;background:none;border:0;box-shadow:none;font:inherit;letter-spacing:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+.dsac-ways{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.dsac-ways li{display:flex;align-items:center;gap:12px;padding:7px 10px;background:#0f080a;border:1px solid #2e2018;border-radius:3px}
+.dsac-ways li>div{flex:1;min-width:0}
+.dsac-ways b{display:block;font-family:var(--f-sans,sans-serif);font-weight:600;font-size:14px;letter-spacing:.02em;color:var(--ivory,#f3ead7)}
+.dsac-ways small{display:block;font-size:13px;color:var(--dim,#b3a391);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsac-ways i{flex:none;width:12px;height:12px;transform:rotate(45deg);border:1px solid #f3c868;background:transparent}
+.dsac-ways li.ok i{border-color:#8ae0a0;background:#8ae0a0;box-shadow:0 0 8px rgba(138,224,160,.5)}
+.dsac-ways li.ok small{color:#bfeccb}
+.dsac-ways button{flex:none;margin:0}
+.dsbak{align-items:center;gap:10px}
+</style>
 </head>
 <body>
 <div id="bootx" role="dialog" aria-label="DRAGON-SLAYER"><div class="bx-sky"></div><div class="bx-moon"></div>
@@ -2677,7 +2760,7 @@ function makeBG(i){i=ART(i);const rng=mulberry(1000+i*77),L=[],lay=(f,fn,yo)=>{c
 function drawBG(ctx,B,cam,VW,VH,lvH,tm){tm=tm||0;for(let x=0;x<VW;x+=BGW)ctx.drawImage(B.sky,x,VH-BGH);if(VH>BGH){ctx.drawImage(B.sky,0,0,8,1,0,0,VW,VH-BGH)}
   B.layers.forEach((l,li)=>{const ox=-Math.floor(cam.x*l.f)%BGW,oy=Math.round(VH-BGH+(lvH-VH-cam.y)*l.f*.5);
     if(l.sway&&SAVE.set.q>0){{let y0=0,d0=null;for(let y=0;;y+=8){const end=y>=BGH,dx=end?NaN:Math.round(Math.sin(tm*.03+y*.045+li)*l.sway*Math.max(0,1-y/(BGH*.78)));if(d0===null){d0=dx;y0=y;continue}if(dx!==d0){const hh=Math.min(y,BGH)-y0;if(hh>0)for(let x=ox-BGW;x<VW;x+=BGW)ctx.drawImage(l.cv,0,y0,BGW,hh,x+d0,oy+y0,BGW,hh);y0=y;d0=dx}if(end)break}}}
-    else for(let x=ox;x<VW;x+=BGW)ctx.drawImage(l.cv,x,oy);
+    else for(let x=ox;x<VW;x+=BGW)ctx.drawImage(l.cv,x,oy+(l.top|0));
     if(l.falls&&SAVE.set.q>0)for(const f of l.falls)for(let x=ox-BGW;x<VW;x+=BGW){const X=x+f.x;if(X>VW||X+f.w<0)continue;ctx.fillStyle='#ffffff';for(let k=0;k<14;k++){const yy=((k*13+tm*1.6+(k%3)*5)%f.h)|0;ctx.fillRect(X+((k*5)%f.w),oy+f.y+yy,1,3)}ctx.fillStyle='#e8f8ff';for(let k=0;k<8;k++){const a=(tm*.12+k*.8);ctx.fillRect(X-4+((k*7+tm*.3)%(f.w+8)|0),oy+f.y+f.h-6+Math.round(Math.sin(a)*2),2,2)}}
     if(li===1&&B.smoke&&SAVE.set.q>0){for(const sx0 of B.smoke)for(let x=ox-BGW;x<VW;x+=BGW)for(let k=0;k<7;k++){const u=((tm*.004+k/7+sx0*.01)%1),px=x+sx0+Math.sin(u*6+sx0)*6+u*18,py=oy+170-u*150,r=3+u*12;if(px<-20||px>VW+20)continue;ctx.globalAlpha=.32*(1-u);ctx.fillStyle=k&1?'#3a2a2e':'#4e3c3e';ctx.beginPath();ctx.arc(px|0,py|0,r,0,TAU);ctx.fill()}ctx.globalAlpha=1}
     if(li===0&&B.clouds)drawClouds(ctx,B,cam,VW,VH,lvH,tm)});
@@ -2920,11 +3003,11 @@ const ACH=[
  ['rich','Deep Pockets','Collect 2000 gold in total.'],['parry','Riposte','Parry 10 attacks.'],['nohit','Untouched','Beat a boss without taking damage.'],['both','Two Blades','Clear a stage with each hero.'],['coop','Side by Side','Clear a stage in co-op.'],['rush','Gauntlet','Finish Boss Rush.'],['surv10','Wall of Ash','Reach wave 10 in Ash Arena.'],
  ['b1','Warlord’s End','Defeat Grukk.'],['b2','Web Cutter','Defeat Arachne.'],['b3','Quenched','Defeat Ignis.'],['b4','Thaw','Defeat Glacius.'],['b5','Kingbreaker','Defeat Malgrim.'],['b6','Dragon Slayer','Defeat Dravok the Ancient Dragon.']];
 const TIPS=['Hold Down to block. Block just before a hit lands to parry.','Up + Attack launches enemies. Follow with an air combo.','Dodge passes through attacks. A roll has more reach than a backstep.','Down + Attack in the air drives your blade into the ground.','Cracked walls break. Something is usually behind them.','Heavy attacks cannot be interrupted, and they break guards.','A full gold gauge means your ultimate is ready.','SAM hits harder. SYA hits first.','Orcs and golems shrug off light hits. Use heavy attacks or launchers.','Legendary swords hide in secret rooms, one per region.','Upgrade your sword at the forge between stages.','Bosses stagger when their yellow bar empties. That is your opening.'];
-const defSave=()=>({v:2,gold:0,potions:2,lvl:1,exp:0,sp:0,skills:{},swords:['iron'],armors:['cloth'],upg:{},eq:{sam:{sword:'iron',armor:'cloth'},sya:{sword:'iron',armor:'cloth'}},char:'sam',unlocked:['sam','sya'],prog:1,best:{},ach:{},cleared:{sam:{},sya:{}},
+const defSave=()=>({v:2,gold:0,potions:2,lvl:1,exp:0,sp:0,skills:{},swords:['iron'],armors:['cloth'],upg:{},eq:{sam:{sword:'iron',armor:'cloth'},sya:{sword:'iron',armor:'cloth'},geral:{sword:'iron',armor:'cloth'}},char:'sam',unlocked:['sam','sya'],prog:1,best:{},ach:{},cleared:{sam:{},sya:{},geral:{}},
   stats:{kills:0,chests:0,secrets:{},maxCombo:0,gold:0,ults:0,parry:0,deaths:0},set:{mus:.6,sfx:.8,q:1,diff:0,shake:1,tOp:.6,tSz:1,tPos:{},num:1,jSens:1,autoFS:1,autoRot:1,srv:'',gname:''},seen:{}});
 let SAVE=defSave();const SKEY='samsya_dragon_slayer_v2';let MEM=null,saveOK=true;
 function loadGame(){let raw=null;try{raw=localStorage.getItem(SKEY)}catch(e){saveOK=false;raw=MEM}
-  if(raw){try{const d=JSON.parse(raw),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{}},d.cleared||{})}catch(e){SAVE=defSave();try{const r2=localStorage.getItem(SKEY+'_b');if(r2){const d=JSON.parse(r2),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{}},d.cleared||{});window.DS_SAVE_RESTORED=1;console.warn('[SAVE] main save unreadable, restored the backup copy')}}catch(e2){SAVE=defSave()}}}}
+  if(raw){try{const d=JSON.parse(raw),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{},geral:{}},d.cleared||{})}catch(e){SAVE=defSave();try{const r2=localStorage.getItem(SKEY+'_b');if(r2){const d=JSON.parse(r2),b=defSave();SAVE=Object.assign(b,d);SAVE.set=Object.assign(defSave().set,d.set||{});SAVE.stats=Object.assign(defSave().stats,d.stats||{});SAVE.eq=Object.assign(defSave().eq,d.eq||{});SAVE.cleared=Object.assign({sam:{},sya:{},geral:{}},d.cleared||{});window.DS_SAVE_RESTORED=1;console.warn('[SAVE] main save unreadable, restored the backup copy')}}catch(e2){SAVE=defSave()}}}}
 function saveGame(internal){if(!internal){SAVE.meta=SAVE.meta||{t:0,sync:0};SAVE.meta.t=Date.now();if(typeof CLOUD!=='undefined')CLOUD.queue()}const s=JSON.stringify(SAVE);MEM=s;try{localStorage.setItem(SKEY,s);saveOK=true}catch(e){try{localStorage.removeItem(SKEY+'_b');localStorage.setItem(SKEY,s);saveOK=true}catch(e2){saveOK=false}}if(saveOK){const n=Date.now();if(!(n-(window.DS_BAKT||0)<90000)){window.DS_BAKT=n;try{localStorage.setItem(SKEY+'_b',s)}catch(e){}}}}
 function resetSave(){if(typeof CLOUD!=='undefined')CLOUD.backup(SAVE,'reset');const set=SAVE.set;SAVE=defSave();SAVE.set=set;saveGame()}
 const sk=id=>SAVE.skills[id]||0;
@@ -3328,7 +3411,7 @@ class Player{
         if((t-27)%8===0){G.shake=Math.max(G.shake,3);for(const e of G.enemies){if(e.st==='dead'||e.gone||Math.abs(e.x-this.x)>G.VW*.75)continue;const b=e.boxes?e.boxes()[0].b:e.box();this.dealHit(e,A,{b,m:1},[b[0]+b[2]/2,b[1]+b[3]/2],e.x>this.x?1:-1);fireP(e.x,e.y-6,5,'fire',1.5)}}}
       if(t===76){AU.sfx('ult');G.flash=6;ring(this.x,this.y-30,'big')}if(t>=100){this.st='free';G.dim=0}}}
   draw(c){if(this.inv>0&&this.alive&&this.st!=='dodge'&&this.st!=='ult'&&(G.time>>1&1))return;
-    if(this.st==='ult'&&SAVE.set.q>0){c.globalCompositeOperation='lighter';c.globalAlpha=.5;const g=SPR.glow[this.ch==='sam'?'blue':'fire'].m;c.drawImage(g,Math.round(this.x-g.ax),Math.round(this.y-14-g.ay));c.globalAlpha=1;c.globalCompositeOperation='source-over'}
+    if(this.st==='ult'&&SAVE.set.q>0){c.globalCompositeOperation='lighter';c.globalAlpha=.5;const g=SPR.glow[this.ch==='sam'?'blue':this.ch==='geral'?'ice':'fire'].m;c.drawImage(g,Math.round(this.x-g.ax),Math.round(this.y-14-g.ay));c.globalAlpha=1;c.globalCompositeOperation='source-over'}
     let yo=0;if(this.st==='ult'){const fr=animFrame(this.S,'ult',this.at)}
     drawSprite(c,this.S,this.an,this.at,this.x,this.y,this.face,this.st==='block'&&this.an==='blockHit'&&this.at<4?'#ffffff':null)}
 }
@@ -3616,7 +3699,7 @@ function setQuality(){const q=clamp(SAVE.set.q|0,0,3);SAVE.set.q=q;G.pcap=[70,22
 function bakeHero(ch){const e=(NET.on&&NET.role==='guest'&&NET.eqOv&&NET.eqOv[ch])||SAVE.eq[ch],key=e.sword+'|'+e.armor+(window.MWU&&MWU.lookKey?MWU.lookKey(ch):'');if(HKEY[ch]===key&&HSHEET[ch])return;const H=HERO[ch];let R=H.rig(SWORDS[e.sword],ARMORS[e.armor]);if(window.MWU&&MWU.dress)R=MWU.dress(ch,R,e);HSHEET[ch]=bakeAll(R,H.anims,HFW,HFH,HOX,HOY);HKEY[ch]=key;if(window.MWU&&MWU.dressed)MWU.dressed(ch,H,e,R)}
 function computeMask(L){const w=L.w,h=L.h,t=L.t,sol=(x,y)=>x<0||x>=w||y>=h?1:y<0?0:(t[y*w+x]===1||t[y*w+x]===6);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(t[y*w+x]===1)L.mask[y*w+x]=(sol(x,y-1)?0:1)|(sol(x+1,y)?0:2)|(sol(x,y+1)?0:4)|(sol(x-1,y)?0:8)}
 async function startLevel(i){if(NET.on){G.coop=true;IN.coop=false;if(NET.role==='host')NET.hostStart(i)}G.state='load';UI.show('load',i);AU.music(null);await sleep(30);
-  const L=buildLevel(i),st=STAGES[i],chars=G.coop?['sam','sya']:[SAVE.char],arts=new Set();
+  const L=buildLevel(i),st=STAGES[i],chars=(window.DS4&&DS4.roster)?DS4.roster():(G.coop?['sam','sya']:[SAVE.char]),arts=new Set();
   for(const e of L.en)arts.add(ENEMY[e.type].art);for(const A of L.arenas){const c=ENEMY[A.key];if(c&&c.art)arts.add(c.art);if(c&&c.split)arts.add(ENEMY[c.split].art)}
   if(st.pool)for(const k of st.pool.concat(st.minis||[])){const c=ENEMY[k];if(c.art)arts.add(c.art);if(c.split)arts.add(ENEMY[c.split].art)}
   {const SUMN={grukk:'goblin',arachne:'spider'},chk=k=>{const c=ENEMY[k];if(!c)return;const b=String(c.art||k).split('@')[0],m=SUMN[k]||SUMN[b];if(m&&MODE(i)!=='duel')arts.add(ENEMY[m].art)};chk(st.boss);for(const e of L.en)chk(e.type);for(const A of L.arenas)chk(A.key);if(st.minis)st.minis.forEach(chk)}
@@ -3714,7 +3797,7 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
   for(const p of G.props)if(!p.dead&&vis(p.x)){const s=SPR[p.k];c.drawImage(s,Math.round(p.x-s.width/2),p.y-s.height+1)}
   for(const t of L.traps)if(vis(t.x)){if(t.k==='jet'){c.fillStyle='#3e3e4c';c.fillRect(t.x-4,t.y-2,8,2);c.fillStyle='#1a1224';c.fillRect(t.x-2,t.y-3,4,1)}else if(t.k==='drop'){if(t.state!==2)c.drawImage(SPR.icicle,t.x-3+(t.state===1?(tm&2)-1:0),t.y)}else{c.fillStyle='#1a1224';c.fillRect(t.x-2,t.y+2,5,6);c.fillStyle='#6a6a7a';c.fillRect(t.x-3,t.y+1,7,1)}}
   const tx0=Math.max(0,cx>>4),tx1=Math.min(L.w-1,(cx+VW)>>4),ty0=Math.max(0,cy>>4),ty1=Math.min(L.h-1,(cy+VH)>>4),lf=tm>>3,isP=v=>v===2||v===7;
-  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const t=L.t[ty*L.w+tx];if(!t)continue;const X=tx*16,Y=ty*16;
+  if(!(window.DS4P&&DS4P.tiles(c,L,tx0,tx1,ty0,ty1,lf)))for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const t=L.t[ty*L.w+tx];if(!t)continue;const X=tx*16,Y=ty*16;
     if(t===1)c.drawImage(L.tiles,L.mask[ty*L.w+tx]*16,((tx*7+ty*3)&1)*16,16,16,X,Y,16,16);
     else if(isP(t)){const l=tx>0&&isP(L.t[ty*L.w+tx-1]),r=tx<L.w-1&&isP(L.t[ty*L.w+tx+1]);c.drawImage(L.tiles,(l&&r?1:l?2:r?0:3)*16,32,16,16,X,Y,16,16);if(t===7)c.drawImage(L.tiles,64,32,16,16,X,Y,16,16)}
     else if(t===3)c.drawImage(L.tiles,64,32,16,16,X,Y,16,16);else if(t===6)c.drawImage(L.tiles,80,32,16,16,X,Y,16,16);else if(t===4)c.drawImage(L.tiles,96,32,16,16,X,Y,16,16);
@@ -3776,7 +3859,7 @@ function tick(){IN.poll();hpWatch();const prev=G.state;
   else if(G.state==='sync'&&++NET.syncT>720){G.state='play';UI.show('hud')}
   if(NET.on&&NET.role==='host')NET.hostTick(prev);IN.tick()}
 function frame(ts){requestAnimationFrame(frame);let dt=ts-lastT;lastT=ts;if(dt>200)dt=16.7;acc+=dt;let n=0;while(acc>=16.6&&n<4){tick();acc-=16.667;n++}if(n===4)acc=0;render()}
-async function boot(){loadGame();setLang(SAVE.set.lang||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en'));AU.mv=SAVE.set.mus;AU.sv=SAVE.set.sfx;UI.init();UI.applyStatic();resize();UI.show('load');await sleep(20);bakeFx();UI.loadProg(.3);await sleep(0);bakeDragon();UI.loadProg(.5);await sleep(0);bakeHero('sam');UI.loadProg(.75);await sleep(0);bakeHero('sya');
+async function boot(){loadGame();setLang(SAVE.set.lang||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en'));AU.mv=SAVE.set.mus;AU.sv=SAVE.set.sfx;UI.init();UI.applyStatic();resize();UI.show('load');await sleep(20);bakeFx();UI.loadProg(.3);await sleep(0);DRG=bakeDragonPal(DPAL.red);UI.loadProg(.5);await sleep(0);bakeHero('sam');UI.loadProg(.75);await sleep(0);bakeHero('sya');
   SPR.face={sam:pbc(10,9,p=>{const h=samRig().head;p.bmp(h.bmp,h.pal,0,0)}),sya:pbc(10,9,p=>{const h=syaRig().head;p.bmp(h.bmp,h.pal,0,0)})};UI.loadProg(1);setQuality();G.state='title';UI.show('title');AU.music('title');requestAnimationFrame(frame)}
 
 /* ===== DOM menus, toasts, touch controls ===== */
@@ -4337,7 +4420,7 @@ const CLOUD={st:'off',sync:'idle',user:null,m:null,auth:null,db:null,busy:false,
     /* currentUser is still null while the stored session is being read. Reporting 'signed out' here made the
        Login button appear for a moment on every start, and a tap on it opened Google's account screen again. */
     this.st=this.auth.currentUser?'in':'loading';clearTimeout(this.kt);this.kt=setTimeout(()=>{if(this.st==='loading'&&this.auth)this.authChange(this.auth.currentUser)},10000);
-    U.getRedirectResult(this.auth).catch(e=>{this.signing=false;this.fail(e)});
+    U.getRedirectResult(this.auth).then(c=>{if(c&&c.user&&window.ACCT)return ACCT.afterGoogle(c)}).catch(e=>{this.signing=false;this.fail(e)});
     U.onAuthStateChanged(this.auth,u=>this.authChange(u));
     if(!this.hooked){this.hooked=true;
       addEventListener('online',()=>{this.paint();if(this.user){if(!this.ready&&!this.conflict)this.reconcile();else this.queue(1)}});
@@ -4374,7 +4457,7 @@ const CLOUD={st:'off',sync:'idle',user:null,m:null,auth:null,db:null,busy:false,
   summary(s){return{lvl:s.lvl||1,gold:s.gold||0,prog:s.prog||1,ach:Object.keys(s.ach||{}).length}},
   fresh(s){return(s.lvl||1)===1&&(s.prog||1)===1&&(s.gold||0)===0&&(s.exp||0)===0&&!Object.keys(s.ach||{}).length},
   core(s){const x=Object.assign({},s);for(const k of['meta','gid','set','seen'])delete x[k];return JSON.stringify(x)},
-  norm(cs){const d=defSave(),o=Object.assign(d,cs);o.set=Object.assign(defSave().set,cs.set||{});o.stats=Object.assign(defSave().stats,cs.stats||{});o.eq=Object.assign(defSave().eq,cs.eq||{});o.cleared=Object.assign({sam:{},sya:{}},cs.cleared||{});return o},
+  norm(cs){const d=defSave(),o=Object.assign(d,cs);o.set=Object.assign(defSave().set,cs.set||{});o.stats=Object.assign(defSave().stats,cs.stats||{});o.eq=Object.assign(defSave().eq,cs.eq||{});o.cleared=Object.assign({sam:{},sya:{},geral:{}},cs.cleared||{});return o},
   backup(obj,why){if(!obj||this.fresh(obj))return;try{localStorage.setItem(BKEY,JSON.stringify({t:Date.now(),why,save:obj}))}catch(e){}},
   backupInfo(){try{const b=JSON.parse(localStorage.getItem(BKEY)||'null');return b&&b.save&&typeof b.save==='object'?b:null}catch(e){return null}},
   install(obj,meta){const gid=SAVE.gid;SAVE=this.norm(obj);SAVE.gid=gid;SAVE.meta=meta;
@@ -4393,7 +4476,7 @@ const CLOUD={st:'off',sync:'idle',user:null,m:null,auth:null,db:null,busy:false,
       UI.toast('Cloud save',e&&(e.code==='permission-denied'||e.code==='not-found')?this.msg(e):t('cs.unreach'));this.later();return}
     if(!this.user||this.user.uid!==uid)return;
     const meta=SAVE.meta||(SAVE.meta={t:0,sync:0});
-    if(!snap.exists()){this.ready=true;meta.uid=uid;if(await this.push(true))UI.toast('Cloud save','Progress backed up to your Google account');return}
+    if(!snap.exists()){this.ready=true;meta.uid=uid;if(await this.push(true))UI.toast('Cloud save','Progress backed up to your account');return}
     const c=snap.data();let cs=null;try{cs=JSON.parse(c.save||'null')}catch(e){}
     if(!cs||typeof cs!=='object'||this.fresh(cs)){this.ready=true;meta.uid=uid;if(!this.fresh(SAVE))await this.push(true);else{this.last=c.client||0;this.setSync('ok')}return}
     const same=meta.uid?meta.uid===uid:(!!meta.sync&&meta.sync===c.client);
@@ -4431,6 +4514,196 @@ const CLOUD={st:'off',sync:'idle',user:null,m:null,auth:null,db:null,busy:false,
     clearTimeout(this.timer);if(!this.busy)this.setSync('pending');this.timer=setTimeout(()=>this.push(),now?400:6000)},
   async flush(){clearTimeout(this.timer);if(this.user&&this.ready&&!this.conflict&&SAVE.meta&&SAVE.meta.t>SAVE.meta.sync)return this.push()},
 };
+
+/* =====================================================================
+   DS4 | ACCOUNT CORE  (username + password, then link Google)
+   Sits right behind CLOUD so it is in place before the first sign-in event.
+   Rules it keeps:
+   - The player ID is the Firebase UID. Nothing here ever creates a second
+     UID for a player who already has one, and no save document is edited.
+   - A username is stored in Firebase Authentication as a sign-in address
+     (username@ACCT.DOMAIN). Passwords go to Firebase Authentication only,
+     which keeps them salted and hashed; the game never stores or logs them.
+   - usernames/{lowercase} in Firestore is the public "is it taken" index.
+   - Google is linked to the signed-in account (same UID). A Google account
+     that is not linked to any player does not open a new player.
+   ===================================================================== */
+const ACCT=window.ACCT={DOMAIN:'users.dragon-slayer-7bb37.firebaseapp.com',BAK:'ds_acct_bak_v1',gate:null,busy:false,idx:{},
+  tr(en,id){return LANG==='id'?id:en},
+  defer(){let res;const p=new Promise(r=>{res=r});return{promise:p,resolve:res}},
+  norm(n){return String(n==null?'':n).trim()},
+  key(n){return this.norm(n).toLowerCase()},
+  email(n){return this.key(n)+'@'+this.DOMAIN},
+  /* '' when the name is fine, otherwise the reason */
+  checkName(n){n=this.norm(n);const T=(a,b)=>this.tr(a,b);
+    if(n.length<3)return T('Username needs at least 3 characters.','Username minimal 3 karakter.');
+    if(n.length>16)return T('Username can have 16 characters at most.','Username maksimal 16 karakter.');
+    if(!/^[A-Za-z0-9_]+$/.test(n))return T('Use letters, numbers and _ only (no spaces).','Hanya huruf, angka, dan _ (tanpa spasi).');
+    if(/^_|_$/.test(n))return T('Username cannot start or end with _.','Username tidak boleh diawali atau diakhiri _.');
+    if(/^\d+$/.test(n))return T('Username cannot be numbers only.','Username tidak boleh angka semua.');
+    return''},
+  checkPass(p,n){p=String(p==null?'':p);const T=(a,b)=>this.tr(a,b),k=this.key(n);
+    if(p.length<8)return T('Password needs at least 8 characters.','Password minimal 8 karakter.');
+    if(p.length>64)return T('Password can have 64 characters at most.','Password maksimal 64 karakter.');
+    if(!/[A-Za-z]/.test(p)||!/\d/.test(p))return T('Password needs letters and at least one number.','Password harus berisi huruf dan minimal satu angka.');
+    if(k&&p.toLowerCase().indexOf(k)>=0)return T('Password must not contain the username.','Password tidak boleh memuat username.');
+    return''},
+  /* 0..4 for the strength bar */
+  strength(p){p=String(p||'');if(!p)return 0;if(p.length<8)return 1;let s=1;if(/[A-Za-z]/.test(p)&&/\d/.test(p))s++;if(p.length>=12||(/[a-z]/.test(p)&&/[A-Z]/.test(p)))s++;if(/[^A-Za-z0-9]/.test(p)&&p.length>=10)s++;return Math.min(4,s)},
+  prov(u){u=u||CLOUD.user;const o={pw:null,google:null};if(u)for(const p of u.providerData||[]){if(p.providerId==='password')o.pw=p;else if(p.providerId==='google.com')o.google=p}return o},
+  hasPw(u){return!!this.prov(u).pw},
+  hasGoogle(u){return!!this.prov(u).google},
+  /* the username of an account (display capitals kept when known) */
+  username(u){u=u||CLOUD.user;const p=this.prov(u).pw;if(!p||!p.email||String(p.email).indexOf('@'+this.DOMAIN)<0)return'';const k=String(p.email).split('@')[0],d=String(u.displayName||'');return d.toLowerCase()===k?d:k},
+  googleEmail(u){const g=this.prov(u).google;return g?(g.email||''):''},
+  ready(){return!!(CLOUD.auth&&CLOUD.m&&CLOUD.m.createUserWithEmailAndPassword)},
+  /* device-side safety copy taken before every account change; newest three are kept */
+  backup(why){try{const L=JSON.parse(localStorage.getItem(this.BAK)||'[]'),a=Array.isArray(L)?L:[];a.unshift({t:Date.now(),why,uid:(CLOUD.user&&CLOUD.user.uid)||(SAVE.meta&&SAVE.meta.uid)||'',save:JSON.parse(JSON.stringify(SAVE))});
+      a.length=Math.min(a.length,3);for(;;){try{localStorage.setItem(this.BAK,JSON.stringify(a));break}catch(e){if(a.length<=1)break;a.pop()}}}catch(e){}},
+  backups(){try{const L=JSON.parse(localStorage.getItem(this.BAK)||'[]');return Array.isArray(L)?L:[]}catch(e){return[]}},
+  /* true = free, false = taken, null = the index could not be read (rules missing or offline): Authentication still refuses a duplicate */
+  async available(n){const k=this.key(n);if(!CLOUD.db||!CLOUD.m)return null;const c=this.idx[k];if(c&&Date.now()-c.t<20000)return c.v;
+    try{const s=await CLOUD.m.getDoc(CLOUD.m.doc(CLOUD.db,'usernames',k));const me=!!(CLOUD.user&&s.exists()&&s.data().uid===CLOUD.user.uid),v=!s.exists()||me;this.idx[k]={t:Date.now(),v};this.idxOK=true;return v}
+    catch(e){this.idxOK=false;this.idxErr=(e&&e.code)||'error';return null}},
+  /* write the index entry for this account: 'ok', 'taken', 'norules' or 'err' */
+  async claim(user,name){const m=CLOUD.m,k=this.key(name);if(!m||!CLOUD.db||!user)return'err';
+    try{try{await user.getIdToken(true)}catch(e){}
+      const ref=m.doc(CLOUD.db,'usernames',k);
+      await m.runTransaction(CLOUD.db,async tx=>{const s=await tx.get(ref);if(s.exists()){if(s.data().uid!==user.uid){const e=new Error('taken');e.code='ds/username-taken';throw e}return}tx.set(ref,{uid:user.uid,name:this.norm(name),at:m.serverTimestamp()})});
+      this.idx[k]={t:Date.now(),v:true};this.idxOK=true;return'ok'}
+    catch(e){const c=(e&&e.code)||'';if(c==='ds/username-taken')return'taken';if(c==='permission-denied'){this.idxOK=false;console.warn('[ACCT] usernames index is not writable: add the Firestore rules for /usernames');return'norules'}console.warn('[ACCT] claim',e);return'err'}},
+  /* a new account must not inherit a save that belongs to another account on this phone */
+  freshSave(){try{CLOUD.backup(SAVE,'new-account')}catch(e){}const set=SAVE.set,gid=SAVE.gid,seen=SAVE.seen&&SAVE.seen.devq?{devq:1}:{};SAVE=defSave();SAVE.set=set;SAVE.seen=seen;if(gid)SAVE.gid=gid;saveGame(true);
+    try{for(const ch in HKEY)HKEY[ch]=null}catch(e){}},
+  msg(e){const c=(e&&e.code)||'',T=(a,b)=>this.tr(a,b);
+    if(c==='ds/username-taken'||c==='auth/email-already-in-use'||c==='auth/credential-already-in-use')return T('That username is already taken. Try another one.','Username itu sudah dipakai pemain lain. Coba yang lain.');
+    if(c==='auth/invalid-credential'||c==='auth/invalid-login-credentials'||c==='auth/wrong-password'||c==='auth/user-not-found')return T('Wrong username or password.','Username atau password salah.');
+    if(c==='auth/too-many-requests')return T('Too many attempts. Wait a few minutes and try again.','Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.');
+    if(c==='auth/network-request-failed'||c==='unavailable')return T('No connection to the server. Check your internet.','Tidak tersambung ke server. Periksa internetmu.');
+    if(c==='auth/operation-not-allowed')return T('Username sign-in is not switched on for this game yet (Firebase: enable Email/Password).','Login username belum diaktifkan di server game (Firebase: aktifkan Email/Password).');
+    if(c==='auth/weak-password')return T('That password is too weak.','Password terlalu lemah.');
+    if(c==='auth/user-disabled')return T('This account has been disabled.','Akun ini dinonaktifkan.');
+    if(c==='auth/requires-recent-login'||c==='ds/reauth')return T('For safety, sign in again and then repeat this step.','Demi keamanan, masuk ulang dulu lalu ulangi langkah ini.');
+    if(c==='ds/google-used')return T('That Google account is already linked to another player. One Google account belongs to one player.','Akun Google itu sudah terhubung ke pemain lain. Satu akun Google hanya untuk satu pemain.');
+    if(c==='auth/provider-already-linked')return T('This account is already linked to Google.','Akun ini sudah terhubung ke Google.');
+    if(c==='auth/popup-blocked')return T('The browser blocked the Google window. Allow pop-ups and try again.','Browser memblokir jendela Google. Izinkan pop-up lalu coba lagi.');
+    if(c==='ds/not-ready')return T('The server is still connecting. Try again in a moment.','Server masih menyambung. Coba lagi sebentar.');
+    if(c==='ds/no-google')return T('This Google account is not linked to any player yet. Sign in with your username, or register first, then link Google in Account settings.','Akun Google ini belum terhubung ke pemain mana pun. Masuk dengan username, atau daftar dulu, lalu hubungkan Google di Pengaturan Akun.');
+    if(c==='ds/invalid')return(e&&e.message)||T('Check the form.','Periksa isian.');
+    try{return CLOUD.msg(e)}catch(x){return T('Something went wrong ('+(c||'?')+').','Terjadi kesalahan ('+(c||'?')+').')}},
+  err(code,message){const e=new Error(message||code);e.code=code;return e},
+
+  /* ---- register: username + password -> one new Firebase user ---- */
+  async register(name,pass,pass2){const C=CLOUD,U=C.m;name=this.norm(name);
+    const e1=this.checkName(name);if(e1)throw this.err('ds/invalid',e1);
+    const e2=this.checkPass(pass,name);if(e2)throw this.err('ds/invalid',e2);
+    if(pass2!==undefined&&pass!==pass2)throw this.err('ds/invalid',this.tr('The two passwords do not match.','Konfirmasi password tidak sama.'));
+    if(!this.ready())throw this.err('ds/not-ready');
+    if(C.user)throw this.err('ds/invalid',this.tr('Sign out first to create another account.','Keluar dulu untuk membuat akun lain.'));
+    if(this.busy)throw this.err('ds/not-ready');this.busy=true;
+    const owned=!!(SAVE.meta&&SAVE.meta.uid),g=this.gate=this.defer();let out={ok:false};
+    try{if(await this.available(name)===false)throw this.err('ds/username-taken');
+      this.backup('register');
+      const cred=await U.createUserWithEmailAndPassword(C.auth,this.email(name),pass);
+      try{await U.updateProfile(cred.user,{displayName:name})}catch(e){}
+      const cl=await this.claim(cred.user,name);
+      out={ok:true,fresh:owned,uid:cred.user.uid};this.fresh1=cred.user.uid;
+      try{localStorage.setItem('ds_acct_new',JSON.stringify({uid:cred.user.uid,t:Date.now()}))}catch(e){}
+      return{user:cred.user,claim:cl,fresh:owned}}
+    finally{this.busy=false;g.resolve(out);if(this.gate===g)this.gate=null}},
+
+  /* ---- sign in with username + password ---- */
+  async login(name,pass){const C=CLOUD,U=C.m;name=this.norm(name);
+    if(!name||!pass)throw this.err('ds/invalid',this.tr('Enter your username and password.','Isi username dan password.'));
+    if(this.checkName(name))throw this.err('auth/invalid-credential');
+    if(!this.ready())throw this.err('ds/not-ready');
+    if(this.busy)throw this.err('ds/not-ready');this.busy=true;
+    try{const cred=await U.signInWithEmailAndPassword(C.auth,this.email(name),pass);return{user:cred.user}}
+    finally{this.busy=false}},
+
+  /* a Google sign-in that just created an empty Firebase user (nothing linked, no save) is not an account of this game */
+  async isStray(cred){try{const U=CLOUD.m,info=U.getAdditionalUserInfo?U.getAdditionalUserInfo(cred):null;if(!info||info.isNewUser!==true)return false;
+      const u=cred.user,pv=(u.providerData||[]).map(p=>p.providerId);if(pv.length!==1||pv[0]!=='google.com')return false;
+      const md=u.metadata||{};if(!md.creationTime||md.creationTime!==md.lastSignInTime)return false;
+      const s=await U.getDoc(U.doc(CLOUD.db,'saves',u.uid));if(s.exists())return false;return true}
+    catch(e){return false}},
+  async dropStray(user){const U=CLOUD.m;try{await U.deleteUser(user)}catch(e){try{await U.signOut(CLOUD.auth)}catch(e2){}}},
+  /* the result of any Google sign-in (popup, redirect or the app's native token) ends here */
+  async afterGoogle(cred,g){let ok=true;try{if(cred&&cred.user&&await this.isStray(cred)){ok=false;await this.dropStray(cred.user);
+        UI.toast(this.tr('Google sign-in','Login Google'),this.msg({code:'ds/no-google'}));try{if(this.onNoGoogle)this.onNoGoogle()}catch(e){}}}
+    catch(e){}
+    if(g)g.resolve({ok});return ok},
+  /* sign in with Google: for accounts that already have Google (old players, linked players) */
+  loginGoogle(){const C=CLOUD;if(C.signing)return;
+    if(C.st==='loading'&&C.auth){UI.toast('Account',t('cs.loading'));return}
+    if(!C.auth){if(C.st==='nocfg')UI.toast('Account',t('acc.nocfg'));else{UI.toast('Account',t('acc.gfail'));C.st='off';C.init()}return}
+    if(!C.webOrigin()){UI.toast('Sign-in failed',t('e.proto'));return}
+    if(C.webview()){UI.toast('Sign-in failed',t('e.webview'));return}
+    const U=C.m,p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});C.auth.languageCode=LANG;
+    const g=this.gate=this.defer();
+    /* signInWithPopup is called synchronously inside the tap so Android Chrome treats it as user-initiated */
+    let pr;try{pr=U.signInWithPopup(C.auth,p)}catch(e){g.resolve({ok:true});this.gate=null;C.fail(e);return}
+    C.signing=true;C.paint();UI.refreshIf('account');
+    return pr.then(cred=>this.afterGoogle(cred,g)).catch(e=>{g.resolve({ok:true});const c=(e&&e.code)||'';
+      if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'||c==='auth/user-cancelled')return;
+      if((c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment')&&C.redirectOK()){C.signing=true;return U.signInWithRedirect(C.auth,p).catch(x=>C.fail(x))}
+      C.fail(e)}).finally(()=>{C.signing=false;if(this.gate===g)this.gate=null;C.paint();UI.refreshIf('account')})},
+
+  /* ---- link Google to the signed-in account: same UID, one more way to get in ---- */
+  linkGoogle(){const C=CLOUD,U=C.m,u=C.auth&&C.auth.currentUser;
+    if(!u||!U)return Promise.reject(this.err('ds/not-ready'));
+    if(this.hasGoogle(u))return Promise.reject(this.err('auth/provider-already-linked'));
+    if(C.webview())return Promise.reject(this.err('ds/invalid',t('e.webview')));
+    const p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});C.auth.languageCode=LANG;
+    this.backup('link-google');const uid=u.uid;
+    let pr;try{pr=U.linkWithPopup(u,p)}catch(e){return Promise.reject(e)}
+    return pr.then(async cred=>{try{await u.reload()}catch(e){}C.user=C.auth.currentUser||u;
+        if(C.user.uid!==uid)console.error('[ACCT] UID changed while linking; this must never happen');
+        try{C.queue(1)}catch(e){}C.paint();return{ok:true,email:this.googleEmail(C.user),uid:C.user.uid}})
+      .catch(e=>{const c=(e&&e.code)||'';if(c==='auth/credential-already-in-use'||c==='auth/email-already-in-use'||c==='auth/account-exists-with-different-credential')throw this.err('ds/google-used');throw e})},
+  /* the same link for an app wrapper that signs in natively and hands over a Google ID token */
+  async linkGoogleToken(tok){const C=CLOUD,U=C.m,u=C.auth&&C.auth.currentUser;if(!u||!U)throw this.err('ds/not-ready');this.backup('link-google');
+    try{await U.linkWithCredential(u,U.GoogleAuthProvider.credential(tok))}catch(e){const c=(e&&e.code)||'';if(c==='auth/credential-already-in-use'||c==='auth/email-already-in-use')throw this.err('ds/google-used');throw e}
+    try{await u.reload()}catch(e){}C.user=C.auth.currentUser||u;C.paint();return{ok:true,email:this.googleEmail(C.user),uid:C.user.uid}},
+
+  /* ---- an account that only has Google (every player from before this update) gets a username + password on the SAME uid ---- */
+  async addPassword(name,pass,pass2){const C=CLOUD,U=C.m,u=C.auth&&C.auth.currentUser;name=this.norm(name);
+    if(!u||!U)throw this.err('ds/not-ready');
+    if(this.hasPw(u))throw this.err('ds/invalid',this.tr('This account already has a username.','Akun ini sudah punya username.'));
+    const e1=this.checkName(name);if(e1)throw this.err('ds/invalid',e1);
+    const e2=this.checkPass(pass,name);if(e2)throw this.err('ds/invalid',e2);
+    if(pass2!==undefined&&pass!==pass2)throw this.err('ds/invalid',this.tr('The two passwords do not match.','Konfirmasi password tidak sama.'));
+    if(this.busy)throw this.err('ds/not-ready');this.busy=true;const uid=u.uid;
+    try{if(await this.available(name)===false)throw this.err('ds/username-taken');
+      this.backup('add-username');
+      await U.linkWithCredential(u,U.EmailAuthProvider.credential(this.email(name),pass));
+      try{await U.updateProfile(u,{displayName:name})}catch(e){}
+      try{await u.reload()}catch(e){}C.user=C.auth.currentUser||u;
+      if(C.user.uid!==uid)console.error('[ACCT] UID changed while adding a username; this must never happen');
+      const cl=await this.claim(C.user,name);try{C.queue(1)}catch(e){}C.paint();
+      return{ok:true,claim:cl,uid:C.user.uid}}
+    finally{this.busy=false}},
+
+  /* ---- password change. With `old` the player proves the current password; without it a fresh Google sign-in is the proof ---- */
+  async setPassword(pass,pass2,old){const C=CLOUD,U=C.m,u=C.auth&&C.auth.currentUser;if(!u||!U)throw this.err('ds/not-ready');
+    const name=this.username(u);if(!name)throw this.err('ds/invalid',this.tr('Create a username first.','Buat username dulu.'));
+    const e2=this.checkPass(pass,name);if(e2)throw this.err('ds/invalid',e2);
+    if(pass2!==undefined&&pass!==pass2)throw this.err('ds/invalid',this.tr('The two passwords do not match.','Konfirmasi password tidak sama.'));
+    if(old)await U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(this.email(name),old));
+    await U.updatePassword(u,pass);return{ok:true}},
+  /* fresh proof of identity through Google, for the step above (must run inside a tap) */
+  reauthGoogle(){const C=CLOUD,U=C.m,u=C.auth&&C.auth.currentUser;if(!u||!U)return Promise.reject(this.err('ds/not-ready'));
+    const p=new U.GoogleAuthProvider();let pr;try{pr=U.reauthenticateWithPopup(u,p)}catch(e){return Promise.reject(e)}return pr.then(()=>({ok:true}))},
+};
+/* Google sign-in and the first cloud check go through the account layer */
+CLOUD.login0=CLOUD.login;CLOUD.login=function(){return ACCT.loginGoogle()};
+{const rc0=CLOUD.reconcile;CLOUD.reconcile=async function(){const g=ACCT.gate;
+  if(g){let r=null;try{r=await Promise.race([g.promise,new Promise(res=>setTimeout(()=>res(null),20000))])}catch(e){}
+    if(r&&r.ok===false)return;
+    if(r&&r.fresh&&this.user&&r.uid===this.user.uid)ACCT.freshSave()}
+  return rc0.apply(this,arguments)}}
+/* the cloud save carries the account name the leaderboard and friends see */
+{const lo0=CLOUD.logout;CLOUD.logout=async function(){const r=await lo0.apply(this,arguments);try{if(ACCT.onLogout)ACCT.onLogout()}catch(e){}return r}}
 
 /* ===== UI EXTENSION: multiplayer lobby, account/cloud, credits, fullscreen, rotate, wake lock ===== */
 const faceImg=ch=>{const k='_u'+ch;if(!SPR[k]&&SPR.face){const c=mkCanvas(20,18),x=ctx2d(c);x.drawImage(SPR.face[ch],0,0,20,18);SPR[k]=c.toDataURL()}return SPR[k]||''};
@@ -4489,7 +4762,7 @@ const UIX={
   acct(){this.go('account')},
   login(){CLOUD.login()},
   logout(){CLOUD.logout()},
-  cpush(){CLOUD.push(true).then(ok=>this.toast('Cloud save',ok?'Saved to your Google account':CLOUD.err?CLOUD.msg({code:CLOUD.err}):'Could not save. Check your connection.'))},
+  cpush(){CLOUD.push(true).then(ok=>this.toast('Cloud save',ok?'Saved to your account':CLOUD.err?CLOUD.msg({code:CLOUD.err}):'Could not save. Check your connection.'))},
   cfopen(){if(CLOUD.conflict)this.show('conflict')},
   restore(x){if(x==='yes'){if(CLOUD.restore())this.toast('Cloud save',t('acc.restored'));this.show('account')}else{const b=UIE.querySelector('[data-a="restore"]');if(b)b.outerHTML=`<button class="danger" data-a="restore:yes">${t('acc.restore2')}</button>`}},
   cpull(){CLOUD.pull()},
@@ -6406,7 +6679,7 @@ const EXSHEET = {
   names: { senyum: 'smile', tersenyum: 'grin', bahagia: 'happy', senang: 'happy', tertawa: 'laugh', sedih: 'sad', menangis: 'cry', marah: 'angry', tersipu: 'shy', malu: 'shy', terkejut: 'surprised', takut: 'fear', bingung: 'confused', serius: 'serious', mengantuk: 'sleepy', kesakitan: 'hurt', jatuhcinta: 'love', cinta: 'love', kecewa: 'disappointed', percayadiri: 'confident', tenang: 'calm' }
 };
 /* which sheet block a story character uses (AURELIA with wings shares AURELIA's faces; children and dragon forms keep their own art) */
-function exChar(id) { const C = charOf(id); if (!EXSHEET.ok || C.paint || (C.look && C.look.child)) return null; return EXSHEET.chars[C.same || id] || null; }
+function exChar(id) { const C = charOf(id); if (!EXSHEET.ok && EXSHEET.load) EXSHEET.load(); if (!EXSHEET.ok || C.paint || (C.look && C.look.child)) return null; return EXSHEET.chars[C.same || id] || null; }
 function exFrame(id, ex) {
   const X = exChar(id); if (!X) return null;
   const cell = X.use[ex] || X.use.normal, i = Math.max(0, X.cells.indexOf(cell)), key = (charOf(id).same || id) + '|' + i;
@@ -6414,7 +6687,7 @@ function exFrame(id, ex) {
   if (!c) { c = mkCanvas(X.w, X.h); ctx2d(c).drawImage(EXSHEET.img, (i % EXSHEET.cols) * X.w, X.y + ((i / EXSHEET.cols) | 0) * X.h, X.w, X.h, 0, 0, X.w, X.h); c.xs = 1; c.cell = cell; EXSHEET.cache.set(key, c); }
   return c;
 }
-if (EXSHEET.src) { const im = new Image(); im.onload = () => { EXSHEET.img = im; EXSHEET.ok = true; PCACHE.clear(); try { if (VN.active) for (const k of ['L', 'R']) VN.draw(k); } catch (e) {} }; im.onerror = () => console.warn('[STORY] expression sheet failed to load, using the drawn portraits'); im.src = EXSHEET.src; }
+EXSHEET.load = () => { if (!EXSHEET.src || EXSHEET.busy) return; EXSHEET.busy = 1; const im = new Image(); im.onload = () => { EXSHEET.img = im; EXSHEET.ok = true; PCACHE.clear(); try { if (VN.active) for (const k of ['L', 'R']) VN.draw(k); } catch (e) {} }; im.onerror = () => { EXSHEET.busy = 0; console.warn('[STORY] expression sheet failed to load, using the drawn portraits'); }; im.src = EXSHEET.src; }; setTimeout(() => EXSHEET.load(), 2500);
 
 /* =====================================================================
    AUTOMATIC EXPRESSION
@@ -6635,7 +6908,7 @@ const VN = {
   play(id, opt) { const run = () => this._play(id, opt || {}); this.chain = this.chain.then(run, run); return this.chain; },
   async _play(id, opt) {
     const lines = D.scenes[id]; if (!lines) return;
-    try { const f = S().flags, c = G.coop ? 'both' : (SAVE.char || 'sam'); f.as_sam = c === 'sam' ? 1 : 0; f.as_sya = c === 'sya' ? 1 : 0; f.as_both = c === 'both' ? 1 : 0; } catch (e) {}
+    try { const f = S().flags, c = (G.coop || (window.DS4 && DS4.wantGeral && DS4.wantGeral())) ? 'both' : (SAVE.char || 'sam'); f.as_sam = c === 'sam' ? 1 : 0; f.as_sya = c === 'sya' ? 1 : 0; f.as_both = c === 'both' ? 1 : 0; } catch (e) {}
     this.sid = id; this.active = true; this.skipping = false; this.auto = !!setv('vnAuto', 0); this.log = [];
     const prevState = G.state, inLevel = !!G.lvl && ['play', 'sync', 'pause'].includes(prevState); if (inLevel) G.state = 'cut';
     this.prevMusic = AU.want; this.prevState = prevState; this.inLevel = inLevel;
@@ -7339,7 +7612,7 @@ const PVP = window.PVP = {
     const cd = el.querySelector('.cd'); let txt = '', cls = '';
     if (D.st === 'count') { const n = 3 - Math.floor(D.t / 60); txt = n > 0 ? String(n) : t('pv.fight'); cls = n > 0 ? 'n' : 'f'; }
     else if (D.st === 'fight' && D.t < 50) { txt = t('pv.fight'); cls = 'f'; }
-    else if (D.st === 'end') { txt = D.lw >= 0 ? t('pv.point', { n: HERO[D.lw ? 'sya' : 'sam'].name }) : t('pv.timeup'); cls = 'p'; }
+    else if (D.st === 'end') { txt = D.lw >= 0 ? t('pv.point', { n: HERO[(G.players[D.lw] && HERO[G.players[D.lw].ch]) ? G.players[D.lw].ch : (D.lw ? 'sya' : 'sam')].name }) : t('pv.timeup'); cls = 'p'; }
     if (cd.dataset.k !== txt) { cd.dataset.k = txt; cd.className = 'cd ' + cls; cd.textContent = txt; void cd.offsetWidth; if (txt) cd.classList.add('go'); }
   }
 };
@@ -12606,7 +12879,7 @@ const st = () => G.lvl && STAGES[G.lvl.i];
     const chrome = android && /^https?:$/.test(location.protocol) ? `<a class="btn" href="intent://${url}#Intent;scheme=https;package=com.android.chrome;end">${TR('Open in Chrome', 'Buka di Chrome')}</a>` : '';
     b.innerHTML = `<span>${ios ? TR('This browser has no full screen. Tap Share, then Add to Home Screen: the game then opens full screen by itself.', 'Browser ini tidak punya layar penuh. Ketuk Bagikan, lalu Tambahkan ke Layar Utama: game akan terbuka layar penuh sendiri.') : TR('This browser refused full screen. Open the game in Chrome, or install it: the installed game opens full screen by itself.', 'Browser ini menolak layar penuh. Buka game di Chrome, atau pasang sebagai aplikasi: game yang terpasang terbuka layar penuh sendiri.')}</span>${chrome}${ios ? '' : `<button data-a="rbinstall">${TR('Install', 'Pasang aplikasi')}</button>`}<button data-a="rbfsx" aria-label="close">×</button>`; b.classList.add('on'); }
   function tap(e) { if (e.type === 'pointerup' && e.pointerType === 'mouse') return; if (!isTouch() || !autoOn() || installed()) return; if (fsEl()) { if (FS.shown) hide(); return; }
-    const tg = e.target; if (!tg || !tg.closest) return; if (tg.closest('input,textarea,select,[contenteditable="true"],#fsgate,#bootx,#rbfs,#rbfsr,#rbstart,.px-zoom,.rbcf')) return;
+    const tg = e.target; if (!tg || !tg.closest) return; if (tg.closest('input,textarea,select,[contenteditable="true"],#fsgate,#bootx,#rbfs,#rbfsr,#rbstart,.px-zoom,.rbcf,#dsac')) return;
     const el = tg.closest('[data-a],button,a'); if (el) { if (el.tagName === 'A' && el.getAttribute('href')) return; const a = (el.dataset && el.dataset.a) || ''; if ((a && SENS_A.test(a)) || SENS_T.test(el.textContent || '')) return; }
     if (!canFS()) { show(); return; }
     if (performance.now() < FS.hold) return;
@@ -13458,7 +13731,7 @@ function onTap(e){
   if(!touch()||!autoOn()||fsEl()||appFull())return;
   const tg=e.target;if(!tg||!tg.closest)return;
   if(tg.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(tg.closest('#fsgate'))return;
+  if(tg.closest('#fsgate,#dsac'))return;
   const el=tg.closest('[data-a],button,a');
   if(el&&isSensitive(el))return;
   if(el&&!el.disabled){const a=(el.dataset&&el.dataset.a)||'';
@@ -13712,6 +13985,799 @@ DS.after.push(closeAsk); { const e0 = DS.enhance; DS.closeAsk = closeAsk; }
 </script>
 <script>
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){const b=location.pathname.indexOf('/dragon-slayer/')===0?'/dragon-slayer/':location.pathname.replace(/[^/]*$/,'');navigator.serviceWorker.register(b+'service-worker.js',{scope:b}).then(r=>{window.DS_SWREG=r}).catch(e=>console.warn('[SW] register',e))}
+</script>
+<script id="ds4-js">
+
+/* ---------- z_account_ui.js ---------- */
+/* =====================================================================
+   DS4 | ACCOUNT SCREENS
+   Sign-in / register dialog, the two-step "username, then Google" flow,
+   the Account page, the gate on the loading screen, the one-time offer
+   for players from before this update, and the admin save backup.
+   Everything talks to ACCT (account core) and CLOUD; no save is edited.
+   ===================================================================== */
+(function () {
+'use strict';
+if (typeof CLOUD === 'undefined' || typeof ACCT === 'undefined' || typeof UI === 'undefined') return;
+const D = document, T = (en, id) => (typeof LANG !== 'undefined' && LANG === 'id') ? id : en;
+const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GICON = '<svg class="dsac-g" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.700-1.600 2.700-3.900 2.700-6.500z"/><path fill="#34A853" d="M9 18c2.400 0 4.500-.8 6-2.200l-2.900-2.200c-.8.500-1.800.900-3.100.900-2.400 0-4.400-1.600-5.100-3.800H.9v2.300A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.900 10.700a5.400 5.400 0 0 1 0-3.400V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.600c1.300 0 2.500.500 3.400 1.300L15 2.300A9 9 0 0 0 .9 5l3 2.300C4.600 5.100 6.600 3.600 9 3.600z"/></svg>';
+const EYE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M1.500 10S4.500 4 10 4s8.500 6 8.500 6-3 6-8.500 6-8.500-6-8.500-6z"/><circle cx="10" cy="10" r="2.600" fill="currentColor"/></svg>';
+
+/* ---------- words the older screens use for the account ---------- */
+{ const S = { en: { 'bx.needacct': 'Sign in or register to start playing.', 'bx.signin': 'SIGN IN', 'bx.register': 'REGISTER', 'bx.asguest': 'CONTINUE WITHOUT ACCOUNT', 'bx.tip5': 'Your progress follows your account to any phone.',
+      'bx.signing': 'Signing in…', 'acc.guest': 'Your progress is saved on this phone only. Register to keep it safe and continue on another phone.', 'acc.in': 'Sign in',
+      'acc.sync': 'Progress, gold, EXP, gear, skills, achievements, settings and stats are saved to your account automatically a few seconds after they change.',
+      'mp.needlogin': 'Sign in first to play online. Hotspot play works without signing in.', 'cs.signing': 'Signing in…', 'cs.fail': 'Server unavailable' },
+    id: { 'bx.needacct': 'Masuk atau daftar untuk mulai bermain.', 'bx.signin': 'MASUK', 'bx.register': 'DAFTAR', 'bx.asguest': 'LANJUT TANPA AKUN', 'bx.tip5': 'Progresmu ikut akunmu ke HP mana pun.',
+      'bx.signing': 'Sedang masuk…', 'acc.guest': 'Progresmu hanya tersimpan di HP ini. Daftar supaya aman dan bisa lanjut di HP lain.', 'acc.in': 'Masuk',
+      'acc.sync': 'Progres, emas, EXP, perlengkapan, skill, pencapaian, pengaturan, dan statistik tersimpan otomatis ke akunmu beberapa detik setelah berubah.',
+      'mp.needlogin': 'Masuk akun dulu untuk main online. Main lewat hotspot tetap bisa tanpa akun.', 'cs.signing': 'Sedang masuk…', 'cs.fail': 'Server tidak tersedia' } };
+  for (const l of ['en', 'id']) for (const k in S[l]) LOC[l][k] = S[l][k];
+  try { const P = LOC.id._phrase || (LOC.id._phrase = {}); P['Progress backed up to your account'] = 'Progres dicadangkan ke akunmu'; P['Saved to your account'] = 'Tersimpan di akunmu'; P['Signed out. Your progress stays on this device.'] = P['Signed out. Your progress stays on this device.'] || 'Keluar akun. Progres tetap ada di HP ini.'; } catch (e) {} }
+
+const AC = window.ACUI = { el: null, view: '', busy: false, err: '', note: '', res: null, from: '', nameT: 0, nameSeq: 0, nameSt: '',
+  bootOn() { const b = window.BOOTX; return !!(b && !b.started && D.getElementById('bootx')); },
+  /* a phone that already holds progress without an account is a player from before this update */
+  oldGuest() { try { return !CLOUD.fresh(SAVE) || !!SAVE.gid; } catch (e) { return false; } },
+  ensure() { if (this.el) return this.el; const el = this.el = D.createElement('div'); el.id = 'dsac'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); D.body.appendChild(el);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; e.preventDefault(); e.stopPropagation(); this.act(b.dataset.k, b); });
+    el.addEventListener('input', e => this.onInput(e.target));
+    el.addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); this.act('submit'); });
+    for (const k of ['keydown', 'keyup', 'keypress']) el.addEventListener(k, e => { e.stopPropagation(); if (k === 'keydown' && e.key === 'Escape') this.act('close'); });
+    for (const k of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown']) el.addEventListener(k, e => e.stopPropagation(), { passive: true });
+    el.addEventListener('focusin', e => { const t = e.target; if (t && t.tagName === 'INPUT') setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) {} }, 280); });
+    return el; },
+  open(view, o) { o = o || {}; const el = this.ensure(); this.view = view; this.err = ''; this.note = o.note || ''; this.busy = false; this.res = o.res || null; this.from = o.from || this.from || ''; this.nameSt = '';
+    try { if (window.BOOTX && BOOTX.kd) removeEventListener('keydown', BOOTX.kd, true); } catch (e) {}
+    try { IN.clear(); } catch (e) {}
+    el.innerHTML = '';                                                         /* nothing typed in an earlier dialog carries over */
+    this.render(); el.classList.add('on'); D.documentElement.classList.add('dsac-open');
+    if (!UI.isTouch) { const f = el.querySelector('input'); if (f) setTimeout(() => f.focus(), 30); } },
+  close() { if (!this.el) return; this.el.classList.remove('on'); D.documentElement.classList.remove('dsac-open'); this.view = ''; this.from = '';
+    try { if (D.activeElement && this.el.contains(D.activeElement)) D.activeElement.blur(); } catch (e) {}
+    try { if (this.bootOn() && BOOTX.kd) addEventListener('keydown', BOOTX.kd, true); } catch (e) {}
+    try { BOOTX.key = ''; } catch (e) {}
+    try { UI.refreshIf('account'); UI.refreshIf('title'); CLOUD.paint(); } catch (e) {} },
+  val(id) { const e = this.el && this.el.querySelector('#' + id); return e ? e.value : ''; },
+  /* the two stages of an account, shown as two seals: the look of this dialog */
+  steps(n, done1) { const a = [T('Username and password', 'Username dan password'), T('Google, optional', 'Google, opsional')];
+    return `<ol class="dsac-steps" aria-label="${T('Steps', 'Langkah')}"><li class="${n === 1 ? 'on' : ''}${done1 ? ' done' : ''}"><i>${done1 ? '✓' : 'I'}</i><span>${a[0]}</span></li><li class="${n === 2 ? 'on' : ''}"><i>II</i><span>${a[1]}</span></li></ol>`; },
+  field(id, label, type, ac, extra) { return `<label class="dsac-f" for="${id}"><span>${label}</span><div class="dsac-in"><input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${type === 'password' ? 64 : 16}" ${extra || ''}>${type === 'password' ? `<button type="button" class="dsac-eye" data-k="eye:${id}" aria-label="${T('Show password', 'Lihat password')}">${EYE}</button>` : ''}</div></label>`; },
+  head(title, sub) { return `<header class="dsac-h"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button type="button" class="dsac-x" data-k="close" aria-label="${T('Close', 'Tutup')}">×</button></header>`; },
+  status() { return `<p class="dsac-msg ${this.err ? 'bad' : this.note ? 'ok' : ''}" role="status" aria-live="polite">${E(this.err || this.note || '')}</p>`; },
+  render() { const el = this.ensure(), v = this.view, b = this.busy; let h = '';
+    if (v === 'login') h = `<form class="dsac-card" novalidate>${this.head(T('Sign in', 'Masuk'), T('Use the username and password of your account.', 'Pakai username dan password akunmu.'))}
+      <div class="dsac-grid one">${this.field('ac_u', 'Username', 'text', 'username')}${this.field('ac_p', 'Password', 'password', 'current-password')}</div>${this.status()}
+      <div class="dsac-act"><button type="submit" class="pri" data-k="submit" ${b ? 'disabled' : ''}>${b ? T('Signing in…', 'Sedang masuk…') : T('Sign in', 'Masuk')}</button><button type="button" class="dsac-link" data-k="go:register">${T('No account yet? Register', 'Belum punya akun? Daftar')}</button></div>
+      <div class="dsac-alt"><button type="button" class="dsac-gbtn" data-k="google" ${b || CLOUD.signing ? 'disabled' : ''}>${GICON}<span>${T('Sign in with Google', 'Masuk dengan Google')}</span></button><small>${T('For accounts that already use Google. Your player ID and progress stay the same.', 'Untuk akun yang sudah memakai Google. ID pemain dan progresmu tetap sama.')}</small></div></form>`;
+    else if (v === 'register') h = `<form class="dsac-card" novalidate>${this.head(T('Create account', 'Daftar akun'))}${this.steps(1)}
+      <div class="dsac-grid">${this.field('ac_u', 'Username', 'text', 'username', 'placeholder="' + T('3 to 16 letters, numbers or _', '3 sampai 16 huruf, angka, atau _') + '"')}<p class="dsac-ns" id="ac_ns" aria-live="polite"></p>
+      ${this.field('ac_p', 'Password', 'password', 'new-password')}${this.field('ac_p2', T('Repeat password', 'Ulangi password'), 'password', 'new-password')}</div>
+      <div class="dsac-str"><i id="ac_str"></i><small>${T('At least 8 characters, with letters and a number.', 'Minimal 8 karakter, berisi huruf dan angka.')}</small></div>${this.status()}
+      <div class="dsac-act"><button type="submit" class="pri" data-k="submit" ${b ? 'disabled' : ''}>${b ? T('Creating…', 'Membuat akun…') : T('Register', 'Daftar')}</button><button type="button" class="dsac-link" data-k="go:login">${T('Already have an account? Sign in', 'Sudah punya akun? Masuk')}</button></div>
+      ${this.oldGuest() ? `<p class="dsac-keep">${T('The progress on this phone moves into your new account.', 'Progres di HP ini ikut pindah ke akun barumu.')}</p>` : ''}</form>`;
+    else if (v === 'link') { const r = this.res || {}, linked = ACCT.hasGoogle();
+      h = `<div class="dsac-card">${this.head(linked ? T('Google linked', 'Google terhubung') : T('Link Google', 'Hubungkan Google'))}${this.steps(2, true)}
+      ${linked ? `<p class="dsac-p ok">${T('This account now opens with your username or with Google', 'Akun ini sekarang bisa dibuka dengan username atau Google')}: <b>${E(ACCT.googleEmail())}</b></p>`
+        : `<p class="dsac-p">${r.made ? T('Account created. ', 'Akun berhasil dibuat. ') : ''}${T('Link a Google account so you can still get in if you forget your username or password. It stays the same account, with the same player ID.', 'Hubungkan akun Google supaya tetap bisa masuk kalau lupa username atau password. Akunnya tetap sama, ID pemain tetap sama.')}</p>
+        <p class="dsac-warn">${T('Without Google, a forgotten username or password cannot be recovered and the account can be lost.', 'Tanpa Google, username atau password yang terlupa tidak bisa dipulihkan dan akun bisa hilang.')}</p>`}${this.status()}
+      <div class="dsac-act">${linked ? `<button type="button" class="pri" data-k="close">${T('Done', 'Selesai')}</button>` : `<button type="button" class="dsac-gbtn pri" data-k="link" ${b ? 'disabled' : ''}>${GICON}<span>${b ? T('Waiting for Google…', 'Menunggu Google…') : T('Link Google', 'Hubungkan Google')}</span></button><button type="button" class="dsac-link" data-k="skip">${T('Skip for now', 'Lewati dulu')}</button>`}</div></div>`; }
+    else if (v === 'complete') h = `<form class="dsac-card" novalidate>${this.head(T('Add a username', 'Lengkapi akunmu'), T('Your account stays exactly as it is: same player ID, same progress. This only adds a second way to sign in.', 'Akunmu tetap persis sama: ID pemain sama, progres sama. Ini hanya menambah cara masuk kedua.'))}
+      <div class="dsac-grid">${this.field('ac_u', 'Username', 'text', 'username', 'placeholder="' + T('3 to 16 letters, numbers or _', '3 sampai 16 huruf, angka, atau _') + '"')}<p class="dsac-ns" id="ac_ns" aria-live="polite"></p>
+      ${this.field('ac_p', 'Password', 'password', 'new-password')}${this.field('ac_p2', T('Repeat password', 'Ulangi password'), 'password', 'new-password')}</div>
+      <div class="dsac-str"><i id="ac_str"></i><small>${T('At least 8 characters, with letters and a number.', 'Minimal 8 karakter, berisi huruf dan angka.')}</small></div>${this.status()}
+      <div class="dsac-act"><button type="submit" class="pri" data-k="submit" ${b ? 'disabled' : ''}>${b ? T('Saving…', 'Menyimpan…') : T('Save username', 'Simpan username')}</button><button type="button" class="dsac-link" data-k="later">${T('Later', 'Nanti saja')}</button></div></form>`;
+    else if (v === 'pass') { const g = ACCT.hasGoogle();
+      h = `<form class="dsac-card" novalidate>${this.head(T('Change password', 'Ganti password'), E(ACCT.username()))}
+      <div class="dsac-grid">${this.field('ac_o', T('Current password', 'Password sekarang'), 'password', 'current-password')}<p class="dsac-ns">${g ? `<button type="button" class="dsac-link" data-k="forgot">${T('Forgot it? Confirm with Google', 'Lupa? Konfirmasi lewat Google')}</button>` : ''}</p>
+      ${this.field('ac_p', T('New password', 'Password baru'), 'password', 'new-password')}${this.field('ac_p2', T('Repeat new password', 'Ulangi password baru'), 'password', 'new-password')}</div>
+      <div class="dsac-str"><i id="ac_str"></i><small>${T('At least 8 characters, with letters and a number.', 'Minimal 8 karakter, berisi huruf dan angka.')}</small></div>${this.status()}
+      <div class="dsac-act"><button type="submit" class="pri" data-k="submit" ${b ? 'disabled' : ''}>${b ? T('Saving…', 'Menyimpan…') : T('Change password', 'Ganti password')}</button><button type="button" class="dsac-link" data-k="close">${T('Cancel', 'Batal')}</button></div></form>`; }
+    /* keep what the player typed when the dialog redraws */
+    const keep = {}; for (const i of el.querySelectorAll('input')) keep[i.id] = [i.value, i.type];
+    const act = D.activeElement && el.contains(D.activeElement) ? D.activeElement.id : '';
+    el.innerHTML = `<div class="dsac-bg" data-k="bg"></div>${h}`;
+    for (const i of el.querySelectorAll('input')) if (keep[i.id]) { i.value = keep[i.id][0]; if (i.id !== 'ac_u') i.type = keep[i.id][1]; }
+    if (act) { const a = el.querySelector('#' + act); if (a) try { a.focus({ preventScroll: true }); } catch (e) {} }
+    this.paintName(); this.paintStr(); },
+  fail(e) { this.busy = false; this.err = ACCT.msg(e); this.note = ''; if (this.view) this.render(); console.warn('[ACCT]', (e && e.code) || e); },
+  paintStr() { const i = this.el && this.el.querySelector('#ac_str'); if (!i) return; const s = ACCT.strength(this.val('ac_p')); i.style.setProperty('--s', s); i.dataset.s = s; },
+  paintName() { const p = this.el && this.el.querySelector('#ac_ns'); if (!p || (this.view !== 'register' && this.view !== 'complete')) return; const st = this.nameSt;
+    p.className = 'dsac-ns ' + (st === 'ok' ? 'ok' : st === 'taken' || st === 'bad' ? 'bad' : '');
+    p.textContent = st === 'ok' ? T('Available', 'Tersedia') : st === 'taken' ? T('Already taken', 'Sudah dipakai') : st === 'wait' ? T('Checking…', 'Memeriksa…') : st === 'bad' ? this.nameWhy : st === 'unk' ? T('Checked when you register', 'Dicek saat mendaftar') : ''; },
+  onInput(t) { if (!t || !t.id) return; if (this.err) { this.err = ''; const m = this.el.querySelector('.dsac-msg'); if (m) { m.textContent = ''; m.className = 'dsac-msg'; } }
+    if (t.id === 'ac_p') this.paintStr();
+    if (t.id === 'ac_u' && (this.view === 'register' || this.view === 'complete')) { const n = ACCT.norm(t.value), why = n ? ACCT.checkName(n) : ''; clearTimeout(this.nameT); const seq = ++this.nameSeq;
+      if (!n) { this.nameSt = ''; this.paintName(); return; }
+      if (why) { this.nameSt = 'bad'; this.nameWhy = why; this.paintName(); return; }
+      this.nameSt = 'wait'; this.paintName();
+      this.nameT = setTimeout(async () => { const v = await ACCT.available(n); if (seq !== this.nameSeq) return; this.nameSt = v === true ? 'ok' : v === false ? 'taken' : 'unk'; this.paintName(); }, 420); } },
+  act(k, btn) { const [a, x] = String(k).split(':');
+    try { AU.init(); AU.sfx(a === 'close' || a === 'skip' || a === 'later' ? 'back' : 'ui'); } catch (e) {}
+    if (a === 'bg') return;
+    if (a === 'close' || a === 'skip' || a === 'later') { if (this.busy) return; if (a === 'later') try { localStorage.setItem('ds_acct_later', String(Date.now())); } catch (e) {} this.close(); return; }
+    if (a === 'go') { if (this.busy) return; this.view = x; this.err = ''; this.note = ''; this.nameSt = ''; this.render(); return; }
+    if (a === 'eye') { const i = this.el.querySelector('#' + x); if (i) { i.type = i.type === 'password' ? 'text' : 'password'; if (btn) btn.classList.toggle('on', i.type === 'text'); } return; }
+    if (this.busy) return;
+    if (a === 'google') { this.err = ''; ACCT.onNoGoogle = () => { this.err = ACCT.msg({ code: 'ds/no-google' }); if (this.view) this.render(); };
+      const p = CLOUD.login(); this.render(); if (p && p.then) p.then(() => { if (this.view) this.render(); }); return; }
+    if (a === 'link') { this.busy = true; this.err = ''; let p; try { p = ACCT.linkGoogle(); } catch (e) { this.fail(e); return; } this.render();
+      p.then(r => { this.busy = false; this.note = ''; this.render(); UI.toast(T('Account', 'Akun'), T('Google linked to this account', 'Google terhubung ke akun ini')); }, e => { const c = (e && e.code) || ''; if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' || c === 'auth/user-cancelled') { this.busy = false; this.render(); return; } this.fail(e); }); return; }
+    if (a === 'forgot') { this.busy = true; this.err = ''; let p; try { p = ACCT.reauthGoogle(); } catch (e) { this.fail(e); return; } this.render();
+      p.then(() => { this.busy = false; this.viaGoogle = Date.now(); this.note = T('Confirmed with Google. Now type a new password; the current one is not needed.', 'Terkonfirmasi lewat Google. Sekarang isi password baru; password sekarang tidak perlu diisi.'); this.render(); }, e => this.fail(e)); return; }
+    if (a === 'submit') return this.submit(); },
+  async submit() { const v = this.view, u = this.val('ac_u'), p = this.val('ac_p'), p2 = this.val('ac_p2'); this.err = ''; this.note = '';
+    try {
+      if (v === 'login') { this.busy = true; this.render(); await ACCT.login(u, p); this.busy = false; const boot = this.bootOn(); this.close(); if (!boot) UI.toast(T('Account', 'Akun'), T('Signed in as ', 'Masuk sebagai ') + (ACCT.username() || CLOUD.name())); return; }
+      if (v === 'register') { const e1 = ACCT.checkName(u) || ACCT.checkPass(p, u) || (p !== p2 ? T('The two passwords do not match.', 'Konfirmasi password tidak sama.') : ''); if (e1) { this.err = e1; this.render(); return; }
+        this.busy = true; this.render(); const r = await ACCT.register(u, p, p2); this.busy = false;
+        this.res = { made: true, claim: r.claim }; this.view = 'link'; this.render(); try { UI.refreshIf('title'); } catch (e) {} return; }
+      if (v === 'complete') { const e1 = ACCT.checkName(u) || ACCT.checkPass(p, u) || (p !== p2 ? T('The two passwords do not match.', 'Konfirmasi password tidak sama.') : ''); if (e1) { this.err = e1; this.render(); return; }
+        this.busy = true; this.render(); await ACCT.addPassword(u, p, p2); this.busy = false; this.close(); UI.toast(T('Account', 'Akun'), T('Username saved. Same account, same player ID.', 'Username tersimpan. Akun dan ID pemain tetap sama.')); return; }
+      if (v === 'pass') { const old = this.val('ac_o'), viaG = this.viaGoogle && Date.now() - this.viaGoogle < 4 * 60000;
+        if (!old && !viaG) { this.err = T('Type your current password.', 'Isi password sekarang.'); this.render(); return; }
+        const e1 = ACCT.checkPass(p, ACCT.username()) || (p !== p2 ? T('The two passwords do not match.', 'Konfirmasi password tidak sama.') : ''); if (e1) { this.err = e1; this.render(); return; }
+        this.busy = true; this.render(); await ACCT.setPassword(p, p2, old || undefined); this.busy = false; this.viaGoogle = 0; this.close(); UI.toast(T('Account', 'Akun'), T('Password changed', 'Password diganti')); return; }
+    } catch (e) { this.fail(e); } },
+};
+/* sign-in finished somewhere else (Google window, another tab): the dialog has nothing left to ask */
+{ const ac0 = CLOUD.authChange; CLOUD.authChange = function (u) { const r = ac0.apply(this, arguments);
+    try { if (u && AC.view === 'login') { const g = ACCT.gate; if (g) g.promise.then(x => { if (x && x.ok && CLOUD.user && AC.view === 'login') AC.close(); }); else if (!AC.busy) AC.close(); }
+      else if (AC.view && !AC.busy) AC.render(); } catch (e) {} try { AC.offer(); } catch (e) {} return r; }; }
+ACCT.onLogout = () => { try { if (!AC.bootOn() && UI.cur !== 'hud') { UI.ret = []; UI.show('title'); AC.open('login', { from: 'logout' }); } } catch (e) {} };
+
+/* ---------- loading screen: sign in / register instead of the old Google-or-guest pair ---------- */
+function hookBoot() { const BX = window.BOOTX; if (!BX || BX.ds4) return; BX.ds4 = 1; const B = D.getElementById('bootx');
+  const st0 = BX.stage; BX.stage = function () { const S = st0.apply(this, arguments);
+    if (S && S.btn === 'login') return { p: S.p, st: 'bx.needacct', btn: 'auth' };
+    return S; };
+  const p0 = BX.paint; BX.paint = function () { p0.apply(this, arguments); if (this.started || !B) return; let S; try { S = this.stage(); } catch (e) { return; }
+    const bt = B.querySelector('.bx-btns'); if (!bt) return;
+    if (S.btn === 'auth') { if (bt.querySelector('[data-ac]')) return;
+      const add = (k, cls, fn) => { const b = D.createElement('button'); b.type = 'button'; b.className = cls; b.dataset.ac = k; b.textContent = t(k); b.addEventListener('click', e => { e.stopPropagation(); try { AU.init(); } catch (x) {} fn(); }); bt.appendChild(b); return b; };
+      add('bx.signin', 'go', () => AC.open('login', { from: 'boot' })); add('bx.register', 'go alt', () => AC.open('register', { from: 'boot' }));
+      if (AC.oldGuest()) add('bx.asguest', 'ghost', () => { BX.guest = true; try { localStorage.setItem('ds_acct_later', String(Date.now())); } catch (e) {} });
+      const hint = B.querySelector('.bx-hint'); if (hint && AC.oldGuest()) hint.textContent = T('Playing without an account keeps your progress on this phone only.', 'Main tanpa akun: progres hanya tersimpan di HP ini.'); }
+    else if (S.btn === 'retry' && !AC.oldGuest() && !CLOUD.lastUser()) { /* a brand-new player needs the server once, to create the account */
+      for (const b of bt.querySelectorAll('button')) if (b.textContent === t('bx.playoff')) b.remove(); } };
+  /* the dialog must not sit under the first-tap screen */
+  try { BX.key = ''; } catch (e) {} }
+hookBoot(); D.addEventListener('DOMContentLoaded', hookBoot);
+
+/* the native app wrapper hands a Google ID token to the page: same rules as the Google button */
+{ const tk0 = window.dsSignInWithIdToken;
+  window.dsSignInWithIdToken = async tok => { if (!CLOUD.auth) await CLOUD.init(); const U = CLOUD.m; if (!U || !U.signInWithCredential) throw new Error('auth not ready');
+    if (CLOUD.user && !ACCT.hasGoogle()) return ACCT.linkGoogleToken(tok);                      /* signed in with a username: the token links Google to that account */
+    const g = ACCT.gate = ACCT.defer(); try { const cred = await U.signInWithCredential(CLOUD.auth, U.GoogleAuthProvider.credential(tok)); const ok = await ACCT.afterGoogle(cred, g); if (!ok) throw ACCT.err('ds/no-google', ACCT.msg({ code: 'ds/no-google' })); return cred; }
+    finally { g.resolve({ ok: true }); if (ACCT.gate === g) ACCT.gate = null; } };
+  window.dsLinkGoogleWithIdToken = tok => ACCT.linkGoogleToken(tok); void tk0; }
+
+/* ---------- one-time offer: a username for accounts made before this update ---------- */
+AC.offer = function () { clearTimeout(this.offT); this.offT = setTimeout(() => { try {
+    const u = CLOUD.user; if (!u || this.view || !(window.BOOTX ? BOOTX.started : true) || UI.cur !== 'title' || (typeof NET !== 'undefined' && NET.on)) return;
+    if (ACCT.hasPw(u)) return; const key = 'ds_acct_offer_' + u.uid; if (localStorage.getItem(key)) return; localStorage.setItem(key, String(Date.now()));
+    this.open('complete', { from: 'offer' }); } catch (e) {} }, 1600); };
+{ const sh = UI.show; UI.show = function (n) { const r = sh.apply(this, arguments); if (n === 'title') try { AC.offer(); } catch (e) {} return r; }; }
+
+/* ---------- the status chip on the title screen names what is still missing ---------- */
+{ const lb0 = CLOUD.label; CLOUD.label = function () { const L = lb0.apply(this, arguments);
+    try { if (L.c === 's-ok' && this.user && !ACCT.hasPw(this.user)) return { c: 's-warn', s: T('Add a username to this account', 'Lengkapi akun: buat username') };
+      if (L.c === 's-ok' && this.user && !ACCT.hasGoogle(this.user)) return { c: 's-ok', s: L.s + ' · ' + T('Google not linked', 'Google belum terhubung') };
+      if (L.c === 's-idle' && !this.user && this.st === 'out') return { c: 's-warn', s: T('No account: progress is on this phone only', 'Belum masuk akun: progres hanya di HP ini') }; } catch (e) {}
+    return L; }; }
+
+/* ---------- Account page ---------- */
+Object.assign(UIX, {
+  acin() { AC.open('login', { from: 'page' }); }, acreg() { AC.open('register', { from: 'page' }); }, aclink() { AC.open('link', { from: 'page' }); },
+  acname() { AC.open('complete', { from: 'page' }); }, acpass() { AC.viaGoogle = 0; AC.open('pass', { from: 'page' }); },
+  login() { if (CLOUD.user) return; AC.open('login', { from: 'page' }); },
+  acid() { const u = CLOUD.user; if (!u) return; const done = () => this.toast(T('Player ID copied', 'ID pemain disalin'), u.uid); try { navigator.clipboard.writeText(u.uid).then(done, done); } catch (e) { done(); } },
+  logout(x) { if (x === 'yes' || ACCT.hasGoogle() || !CLOUD.user) { CLOUD.logout(); return; } const b = UIE.querySelector('[data-a="logout"]'); if (b) b.outerHTML = `<button class="danger" data-a="logout:yes">${T('Sign out? Remember your password', 'Keluar? Pastikan ingat password')}</button>`; },
+});
+{ const hdr = (k, title) => { try { return hd(k, title); } catch (e) { return `<h2>${E(title)}</h2>`; } };
+  UI.S.account = function () { const u = CLOUD.user, cfg = CLOUD.configured(), bk = CLOUD.backupInfo(),
+      bak = bk ? `<p class="hint">${t('acc.bak', { d: new Date(bk.t).toLocaleString(LANG === 'id' ? 'id-ID' : 'en-GB') })}</p><div class="row"><button data-a="restore">${t('acc.restore')}</button></div>` : '';
+    const ch = (typeof DS4 !== 'undefined' && DS4.curCh) ? DS4.curCh() : (SAVE.char || 'sam');
+    let face = ''; try { face = portraitURL(ch); } catch (e) { try { face = portraitURL(SAVE.char || 'sam'); } catch (e2) {} }
+    if (u) { const name = ACCT.username(u), g = ACCT.googleEmail(u), hasG = ACCT.hasGoogle(u), hasP = ACCT.hasPw(u);
+      return `<div class="panel dsacp">${hdr('cloud', t('acc.title'))}
+        <div class="acct"><img src="${face}" alt=""><div><b>${E(name || u.displayName || t('player'))}</b><small><button class="dsac-id" data-a="acid" title="${E(u.uid)}">${t('pid', { id: E(u.uid.slice(0, 12)) })}</button></small></div></div>
+        <ul class="dsac-ways">
+          <li class="${hasP ? 'ok' : 'no'}"><i aria-hidden="true"></i><div><b>${T('Username and password', 'Username dan password')}</b><small>${hasP ? E(name) : T('Not set yet', 'Belum dibuat')}</small></div>${hasP ? `<button data-a="acpass">${T('Change password', 'Ganti password')}</button>` : `<button class="pri" data-a="acname">${T('Add a username', 'Buat username')}</button>`}</li>
+          <li class="${hasG ? 'ok' : 'no'}"><i aria-hidden="true"></i><div><b>Google</b><small>${hasG ? T('Linked', 'Terhubung') + (g ? ': ' + E(g) : '') : T('Not linked', 'Belum terhubung')}</small></div>${hasG ? '' : `<button class="pri" data-a="aclink">${T('Link Google', 'Hubungkan Google')}</button>`}</li>
+        </ul>
+        ${hasG ? '' : `<p class="dsac-warn">${T('This account is not linked to Google. If you forget the username or password it cannot be recovered.', 'Akun ini belum terhubung ke Google. Kalau lupa username atau password, akun tidak bisa dipulihkan.')}</p>`}
+        ${!hasP ? `<p class="hint">${T('Adding a username keeps this account as it is: same player ID, same progress.', 'Membuat username tidak mengubah akun ini: ID pemain dan progres tetap sama.')}</p>` : ''}
+        <p class="hint">${t('acc.sync')}</p>${CLOUD.stat()}${CLOUD.err && CLOUD.sync === 'err' ? `<p class="hint">${E(CLOUD.msg({ code: CLOUD.err }))}</p>` : ''}
+        <div class="row">${CLOUD.conflict ? `<button class="pri" data-a="cfopen">${t('acc.cf')}</button>` : `<button data-a="cpush">${t('acc.push')}</button>`}<button data-a="cpull">${t('acc.pull')}</button><button data-a="logout">${t('acc.out')}</button></div>
+        ${bak}<div class="row end"><button data-a="back">${t('back')}</button></div></div>`; }
+    const busy = CLOUD.st === 'loading' || CLOUD.st === 'off' || CLOUD.signing, off = !cfg || busy || CLOUD.st === 'offline';
+    return `<div class="panel dsacp">${hdr('cloud', t('acc.title'))}
+      <div class="acct"><img src="${face}" alt=""><div><b>${t('guest')}</b><small>${AC.oldGuest() ? t('pid', { id: E(CLOUD.guestId()) }) : T('No account yet', 'Belum punya akun')}</small></div></div>
+      <p>${t('acc.guest')}</p>${AC.oldGuest() ? `<p class="dsac-keep">${T('The progress on this phone moves into your new account when you register.', 'Saat mendaftar, progres di HP ini ikut pindah ke akun barumu.')}</p>` : ''}${CLOUD.stat()}
+      <div class="row"><button class="pri" data-a="acreg" ${off ? 'disabled' : ''}>${T('Register', 'Daftar')}</button><button data-a="acin" ${off ? 'disabled' : ''}>${T('Sign in', 'Masuk')}</button></div>
+      ${!cfg ? `<p class="hint">${t('acc.nocfg')}</p>` : !CLOUD.webOrigin() ? `<p class="hint">${t('e.proto')}</p>` : CLOUD.st === 'offline' ? `<p class="hint">${t('acc.gfail')}</p>` : ''}
+      <h3>${t('acc.name')}</h3><div class="row"><input id="gnIn" maxlength="16" value="${E(SAVE.set.gname || '')}" placeholder="${t('player')}" autocomplete="off"><button data-a="gname">${t('save')}</button></div>
+      ${bak}<div class="row end"><button data-a="back">${t('back')}</button></div></div>`; }; }
+
+/* ---------- admin: download every cloud save as one file before (and after) an update ---------- */
+UIX.dsbak = function () { const A = AC; if (A.bakBusy) return; if (!(typeof RB !== 'undefined' && RB.SHOP && RB.SHOP.admin)) { this.toast('Admin', T('Not an administrator.', 'Bukan administrator.')); return; }
+  A.bakBusy = true; A.bakMsg = T('Reading saves…', 'Membaca save…'); try { this.rerender(); } catch (e) {}
+  (async () => { const m = CLOUD.m, db = CLOUD.db, out = { game: 'DRAGON-SLAYER', project: (typeof FIREBASE_CONFIG !== 'undefined' && FIREBASE_CONFIG.projectId) || '', takenAt: new Date().toISOString(), by: CLOUD.user && CLOUD.user.uid, saves: {}, usernames: {}, board: {} }; let how = 'list', n = 0;
+    const put = d => { const x = d.data(); out.saves[d.id] = { save: x.save || '', client: x.client || 0, name: x.name || '', summary: x.summary || null, v: x.v || 0, updatedAt: x.updatedAt && x.updatedAt.toMillis ? x.updatedAt.toMillis() : 0 }; n++; };
+    try { let last = null; for (let page = 0; page < 200; page++) { const q = last ? m.query(m.collection(db, 'saves'), m.orderBy(m.documentId()), m.startAfter(last), m.limit(200)) : m.query(m.collection(db, 'saves'), m.orderBy(m.documentId()), m.limit(200)); const s = await m.getDocs(q); if (s.empty) break; s.forEach(put); last = s.docs[s.docs.length - 1]; A.bakMsg = T('Saves read: ', 'Save terbaca: ') + n; try { this.rerender(); } catch (e) {} if (s.size < 200) break; } }
+    catch (e) { how = 'board'; /* the rules do not let an admin list the collection: read the accounts the leaderboard knows, one by one */
+      try { const s = await m.getDocs(m.query(m.collection(db, 'board'), m.limit(2000))); const ids = []; s.forEach(d => { ids.push(d.id); out.board[d.id] = d.data(); });
+        for (const id of ids) { try { const d = await m.getDoc(m.doc(db, 'saves', id)); if (d.exists()) put(d); } catch (e2) {} if (n % 20 === 0) { A.bakMsg = T('Saves read: ', 'Save terbaca: ') + n + ' / ' + ids.length; try { this.rerender(); } catch (e3) {} } } } catch (e2) { A.bakMsg = T('Could not read the saves: ', 'Save tidak bisa dibaca: ') + ((e2 && e2.code) || e2); } }
+    try { const s = await m.getDocs(m.query(m.collection(db, 'usernames'), m.limit(5000))); s.forEach(d => { out.usernames[d.id] = d.data().uid || ''; }); } catch (e) {}
+    out.count = n; out.how = how; A.bakBusy = false;
+    if (n) { const blob = new Blob([JSON.stringify(out)], { type: 'application/json' }), a = D.createElement('a'), ts = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'); a.href = URL.createObjectURL(blob); a.download = 'dragon-slayer-backup-' + ts + '.json'; D.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      A.bakMsg = T('Backup downloaded: ', 'Backup terunduh: ') + n + T(' saves', ' save') + (how === 'board' ? T(' (accounts on the leaderboard)', ' (akun yang ada di papan peringkat)') : ''); }
+    else if (!/read|baca/.test(A.bakMsg)) A.bakMsg = T('No save could be read.', 'Tidak ada save yang bisa dibaca.');
+    try { this.rerender(); } catch (e) {} })(); };
+if (UI.S.rbadm) { const a0 = UI.S.rbadm; UI.S.rbadm = function () { let h = a0.apply(this, arguments); try { if (typeof RB !== 'undefined' && RB.SHOP && RB.SHOP.admin) {
+      const row = `<div class="row dsbak"><button data-a="dsbak" ${AC.bakBusy ? 'disabled' : ''}>${T('Download backup of all saves', 'Unduh backup semua save')}</button><span class="hint">${E(AC.bakMsg || T('One file with every player save. Take one before and after each update.', 'Satu file berisi save semua pemain. Ambil sebelum dan sesudah tiap update.'))}</span></div>`;
+      const k = h.lastIndexOf('<div class="row end">'); if (k > 0) h = h.slice(0, k) + row + h.slice(k); } } catch (e) {} return h; }; }
+
+console.log('[ACCT] account screens ready');
+})();
+
+/* ---------- z_geral_a_art.js ---------- */
+/* =====================================================================
+   DS4 | GERAL, the brawler  (part 1: look and moves)
+   A third playable hero. He fights with his fists only: no sword is ever
+   drawn on him. Slim build, sawo matang skin, wavy hair held by a teal
+   headband whose tails trail behind him like a wave.
+   Rig and keyframes use the same puppet system as SAM and SYA, so every
+   frame is baked to a sprite sheet once and costs nothing per frame after.
+   ===================================================================== */
+(function () {
+'use strict';
+const H = hex;
+/* palette: skin, hair, outfit */
+const SK = mat('#c48558', '#dca274', '#985a34'), SKB = mat('#a86e46', '#c48558', '#7c4626');
+const VEST = mat('#1f5a62', '#2f8088', '#12363c'), VESTB = mat('#173f46', '#1f5a62', '#0c2428');
+const PANT = mat('#2c2a3a', '#403c52', '#1a1824'), PANTB = mat('#211f2c', '#2c2a3a', '#121018');
+const WRAP = mat('#eee2c6', '#fff8e6', '#bba98a'), WRAPB = mat('#cbbd9e', '#eee2c6', '#958566');
+const SHOE = mat('#3a2a22', '#56402e', '#21160f'), SASH = mat('#e08a2e', '#ffb860', '#9a5418');
+const TEE = mat('#f2f2f7', '#ffffff', '#c2c2da'), TEEB = mat('#cfcfe0', '#f2f2f7', '#9a9ab6'), STRAP = mat('#26232e', '#3d3948', '#131118'), WAIST = mat('#1a1824', '#2c2a3a', '#0e0d14');
+const sole = H('#1a100c'), knuckle = H('#c8302c'), seamC = H('#24181c');
+window.DS4 = window.DS4 || {};
+DS4.GERAL_PAL = { col: '#3fc8b4', col2: '#ffb347' };
+
+function geralRig(sw, ar) {
+  /* white T-shirt like his picture, whatever armour is worn; the armour's colour shows on the bag strap */
+  const vest = TEE, vestB = TEEB, strap = ar && ar.col ? mat(ar.col) : STRAP;
+  return { id: 'geral', thigh: 5, shin: 5, foot: 1, footL: 3, torso: 9, torsoW: 4, uarm: 5, farm: 5, armT: 2, farmT: 2, legT: 2, shinT: 2, legGap: 1, handT: 3, shDrop: 1, hipW: 4, seam: seamC,
+    m: { sleeve: SK, fore: SK, hand: WRAP, pauld: vest, thigh: PANT, shin: PANT, boot: sole, torso: vest, belt: WAIST },
+    back: { sleeve: SKB, fore: SKB, hand: WRAPB, pauld: vestB, thigh: PANTB, shin: PANTB, boot: sole, torso: vestB },
+    torsoFx: (L, hx, hy, nx, ny, ts, tc) => { const at = (k, j) => [nx - ts * k + tc * j, ny + tc * k + ts * j];
+      /* crew neck, and the sling-bag strap from the shoulder down to the hip */
+      { const q = at(0, 0); L.set(q[0], q[1], SK); }
+      { const a = at(1, 2), b = at(8, -2); L.line(a[0], a[1], b[0], b[1], strap, 1); } },
+    /* wrapped fists: a 3x3 knuckle block with a red knuckle tape line, wraps up the forearm */
+    armFx: (L, A, M) => { const hx = Math.round(A[4]), hy = Math.round(A[5]), w = M.hand, wl = RAMP.get(w) ? RAMP.get(w)[0] : w;
+      L.rect(hx - 1, hy - 1, 3, 3, w); L.set(hx - 1, hy - 1, wl); L.set(hx, hy - 1, wl);
+      const dx = A[2] - A[4], dy = A[3] - A[5], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      L.set(hx + Math.round(ux * 2), hy + Math.round(uy * 2), w); L.set(hx + Math.round(ux * 3), hy + Math.round(uy * 3), w);
+      L.set(hx + Math.round(-uy), hy + Math.round(ux), knuckle); },
+    legFx: (L, x0, hy, kx, ky, fx, fy, M) => { /* shin wraps above the shoe */ L.set(fx + (kx - fx) * .3, fy + (ky - fy) * .3, M === undefined ? WRAP : WRAP); },
+    head: { ax: 5, ay: 10,
+      bmp: ['.H..hH.h..',
+            'hHh.HHhHh.',
+            'hHHhHhHHhh',
+            'dhHhhhHhhh',
+            'dhHhHhhHhh',
+            'dhhhsshbbs',
+            'hdhSsssess',
+            'dhdSssseSs',
+            '.h.dSsssm.',
+            '..d.SSs...'],
+      pal: { h: H('#241a1c'), H: H('#4d3a32'), d: H('#120c0d'), s: H('#c48558'), S: H('#985a34'), e: H('#2a1812'), b: H('#1c120e'), m: H('#7a3a2c'), w: H('#2fb8b0'), W: H('#9af0e6') },
+      faces: { 1: [[7, 6, 's'], [7, 7, 'S']], 2: [[8, 8, 'e'], [7, 8, 'e'], [7, 5, 'b']], 3: [[7, 6, 's'], [6, 6, 'e'], [7, 7, 'e'], [8, 8, 'e']] } },
+    w1: null, w2: null,
+    base: { t: 9, a1: [42, 118], a2: [26, 132], l1: [26, 22], l2: [-18, 10], w: 0, w2: 0, sc: -60, cu: 10 } };
+}
+DS4.geralRig = geralRig;
+
+/* ----- keyframes. Pose: t torso lean, a1 front arm [shoulder, elbow], a2 back arm, l1/l2 legs [hip, knee], bf = back arm in front ----- */
+const sn = Math.sin, cs = Math.cos, mx0 = v => Math.max(0, v);
+const GUARD = { a1: [42, 118], a2: [26, 132] };
+const g = o => Object.assign({}, GUARD, o);
+const JAB = g({ t: 16, x: 2, a1: [88, 2], l1: [34, 22], l2: [-26, 8], sc: -78, f: 2 });
+const CROSS = { t: 24, x: 3, a1: [24, 128], a2: [86, 0], bf: 1, l1: [36, 24], l2: [-34, 4], sc: -82, f: 2 };
+const S = SAM_ANIMS;
+const ANIMS = {
+  idle: { loop: 1, k: [[g({ y: 0 }), 4], [g({ y: 1, a1: [44, 116], a2: [28, 130], l1: [30, 30], l2: [-16, 16], sc: -56, cu: 14 }), 4], [g({ y: 0, f: 0 }), 4], [g({ y: 1, a1: [44, 116], a2: [28, 130], l1: [30, 30], l2: [-16, 16], sc: -64, cu: 8, f: 1 }), 4]] },
+  breath: { loop: 1, k: [[g({ t: 6 }), 6], [g({ t: 8, y: 1, a1: [48, 112], l1: [30, 30], l2: [-16, 16], sc: -50, cu: 14 }), 6], [g({ t: 7, a1: [86, 4], sc: -60 }), 2, 'h'], [g({ t: 8, y: 1, l1: [30, 30], l2: [-16, 16], sc: -54 }), 6], [g({ t: 6, f: 1 }), 2]] },
+  walk: { loop: 1, n: 12, d: 2 / 3, fn: u => { const p = u * TAU; return { t: 10, y: .6 * Math.abs(sn(p)), a1: [44 + 4 * sn(p), 116], a2: [26 - 4 * sn(p), 130], l1: [22 * sn(p), 6 + 26 * mx0(cs(p))], l2: [22 * sn(p + Math.PI), 6 + 26 * mx0(cs(p + Math.PI))], sc: -70 + 6 * sn(2 * p), cu: 10 }; } },
+  run: { loop: 1, n: 12, d: 2 / 3, fn: u => { const p = u * TAU; return { t: 22, y: 1.8 * Math.abs(sn(p)), a1: [10 + 48 * sn(p + Math.PI), 96], a2: [10 + 48 * sn(p), 96], l1: [46 * sn(p), 12 + 66 * mx0(cs(p))], l2: [46 * sn(p + Math.PI), 12 + 66 * mx0(cs(p + Math.PI))], sc: -96 + 8 * sn(2 * p), cu: 4 + 4 * sn(2 * p + 1) }; } },
+  jumpStart: { k: [[g({ t: 18, y: 2, l1: [58, 100], l2: [22, 78] }), 2, 'h']] },
+  jump: { air: 1, loop: 1, k: [[{ t: 6, a1: [70, 100], a2: [40, 120], l1: [64, 108], l2: [-6, 40], sc: -20, cu: -4 }, 3, 'h'], [{ t: 6, a1: [72, 98], a2: [42, 118], l1: [62, 106], l2: [-8, 42], sc: -12, cu: -8 }, 3, 'h']] },
+  fall: { air: 1, loop: 1, k: [[{ t: -2, a1: [100, 60], a2: [-60, 60], l1: [24, 30], l2: [-12, 44], sc: -150, cu: 8 }, 3, 'h'], [{ t: -2, a1: [104, 58], a2: [-64, 58], l1: [22, 28], l2: [-10, 46], sc: -160, cu: -6 }, 3, 'h']] },
+  land: { k: [[g({ t: 20, y: 2, l1: [58, 100], l2: [24, 80], sc: -60 }), 2, 'h'], [g({ t: 14, y: 1, l1: [40, 56], l2: [4, 44] }), 1, 'h'], [g({}), 1, 'h']] },
+  climb: S.climb, interact: S.interact,
+  /* basic five-hit combo: jab, cross, hook, body blow, rising straight */
+  atk1: { k: [[g({ t: 6, x: -1, a1: [60, 90] }), 1, 'h'], [JAB, 2, 'h'], [g({ t: 12, x: 1, a1: [70, 50] }), 1], [g({}), 1, 'h']] },
+  atk2: { k: [[g({ t: 2, x: 0, a2: [-10, 140] }), 1, 'h'], [CROSS, 2, 'h'], [{ t: 16, x: 2, a1: [30, 124], a2: [60, 70], bf: 1, l1: [30, 24], l2: [-26, 8] }, 1], [g({}), 1, 'h']] },
+  atk3: { k: [[g({ t: -4, x: -1, a1: [10, 120], l1: [20, 18], l2: [-22, 10] }), 1, 'h'], [g({ t: 18, x: 2, a1: [96, 52], l1: [36, 26], l2: [-28, 6], sc: -84, f: 2 }), 2, 'h'], [g({ t: 22, x: 3, a1: [112, 84], l1: [36, 26], l2: [-30, 6] }), 1, 'h'], [g({}), 1, 'h']] },
+  atk4: { k: [[g({ t: 26, y: 2, x: 0, a2: [-20, 130], l1: [50, 70], l2: [-20, 40] }), 1, 'h'], [{ t: 34, y: 3, x: 3, a1: [30, 120], a2: [72, 8], bf: 1, l1: [56, 78], l2: [-36, 24], sc: -90, f: 2 }, 2, 'h'], [{ t: 28, y: 2, x: 3, a1: [34, 116], a2: [66, 40], bf: 1, l1: [50, 70], l2: [-30, 20] }, 1], [g({}), 1, 'h']] },
+  atk5: { k: [[g({ t: -10, y: 3, x: -2, a2: [-40, 130], l1: [40, 70], l2: [-10, 50], sc: -30 }), 2, 'h'], [{ t: 26, y: -2, x: 5, a1: [-20, 80], a2: [104, -6], bf: 1, l1: [56, 50], l2: [-52, 4], sc: -110, cu: 2, f: 2 }, 3, 'h'], [{ t: 22, y: -1, x: 5, a1: [-10, 90], a2: [100, 0], bf: 1, l1: [50, 44], l2: [-48, 6], sc: -104 }, 2, 'h'], [g({ t: 14, x: 3 }), 2], [g({}), 1, 'h']] },
+  /* Heavy Fist: coil, then everything into one straight */
+  heavy: { k: [[g({ t: -14, y: 3, x: -2, a2: [-56, 136], l1: [44, 76], l2: [-12, 52], sc: -20, cu: 16 }), 2], [g({ t: -16, y: 3, x: -2, a2: [-60, 138], l1: [46, 80], l2: [-12, 54], sc: -16, cu: 18, f: 2 }), 3, 'h'],
+    [{ t: 34, y: 0, x: 6, a1: [-36, 70], a2: [92, -2], bf: 1, l1: [56, 44], l2: [-56, 0], sc: -120, cu: 2, f: 2 }, 1, 'h'], [{ t: 36, y: 0, x: 7, a1: [-40, 72], a2: [90, 0], bf: 1, l1: [58, 46], l2: [-58, 0], sc: -124, f: 2 }, 4, 'h'], [g({ t: 18, x: 4, l1: [40, 40], l2: [-32, 10] }), 3], [g({}), 1, 'h']] },
+  /* Uppercut: dip, then drive the fist up through the target */
+  upslash: { air: 1, k: [[g({ y: -4, t: 24, a1: [6, 150], l1: [58, 96], l2: [10, 74] }), 2, 'h'], [{ y: -1, t: 6, a1: [120, 30], a2: [30, 130], l1: [30, 30], l2: [-12, 14], f: 2, sc: -40 }, 1, 'h'], [{ y: 0, t: -10, a1: [170, 6], a2: [20, 130], l1: [18, 36], l2: [-24, 20], f: 2, sc: 20 }, 4, 'h'], [{ y: 0, t: -4, a1: [150, 30], a2: [30, 120], l1: [24, 34], l2: [-10, 48] }, 3], [{ y: 0, t: -2, a1: [100, 60], a2: [-60, 60], l1: [24, 30], l2: [-12, 44], sc: -150 }, 1, 'h']] },
+  runatk: { k: [[g({ t: 30, x: -1, a1: [20, 120], l1: [46, 50], l2: [-40, 20] }), 1, 'h'], [{ t: 38, x: 6, a1: [92, 0], a2: [10, 120], l1: [64, 50], l2: [-60, 0], sc: -110, cu: 2, f: 2 }, 3, 'h'], [{ t: 30, x: 5, a1: [88, 10], a2: [12, 118], l1: [56, 50], l2: [-52, 4], sc: -100 }, 2, 'h'], [g({ t: 16, x: 3 }), 3], [g({}), 1, 'h']] },
+  air1: { air: 1, k: [[{ t: 0, a1: [60, 90], a2: [30, 126], l1: [60, 100], l2: [10, 60] }, 1, 'h'], [{ t: 14, a1: [90, 0], a2: [26, 130], l1: [64, 100], l2: [10, 62], sc: -80, f: 2 }, 2, 'h'], [{ t: 6, a1: [70, 60], a2: [30, 126], l1: [50, 80], l2: [0, 54] }, 2, 'h']] },
+  air2: { air: 1, k: [[{ t: 4, a1: [30, 126], a2: [-10, 140], l1: [60, 100], l2: [10, 60] }, 1, 'h'], [{ t: 20, a1: [24, 128], a2: [88, 0], bf: 1, l1: [62, 96], l2: [6, 60], sc: -80, f: 2 }, 2, 'h'], [{ t: 8, a1: [30, 124], a2: [60, 70], bf: 1, l1: [50, 80], l2: [0, 54] }, 2, 'h']] },
+  air3: { air: 1, k: [[{ t: -12, a1: [176, 4], a2: [170, 10], bf: 1, l1: [40, 70], l2: [-10, 40], sc: -10 }, 2, 'h'], [{ t: 30, a1: [60, -4], a2: [54, 2], bf: 1, l1: [60, 70], l2: [-30, 30], sc: -120, f: 2 }, 1, 'h'], [{ t: 34, a1: [40, 0], a2: [36, 4], bf: 1, l1: [62, 76], l2: [-30, 32], sc: -126, f: 2 }, 3, 'h'], [{ t: 8, a1: [60, 60], a2: [30, 120], l1: [40, 50], l2: [-10, 50] }, 2, 'h']] },
+  airdown: { air: 1, loop: 1, k: [[{ t: 44, a1: [10, 0], a2: [16, 0], bf: 1, l1: [-20, 30], l2: [-40, 40], sc: -170, cu: 4, f: 2 }, 2, 'h'], [{ t: 44, a1: [12, 0], a2: [18, 0], bf: 1, l1: [-22, 32], l2: [-42, 42], sc: -176, cu: -4, f: 2 }, 2, 'h']] },
+  airdownLand: { k: [[{ t: 40, y: 4, a1: [8, 0], a2: [14, 4], bf: 1, l1: [72, 116], l2: [-26, 64], sc: -80, f: 2 }, 4, 'h'], [g({ t: 18, y: 1, l1: [44, 56], l2: [-20, 30] }), 3], [g({}), 1, 'h']] },
+  block: { k: [[g({ t: 2, a1: [60, 104], a2: [48, 116], bf: 1 }), 1, 'h'], [{ t: -2, y: 1, x: -1, a1: [64, 108], a2: [54, 114], bf: 1, l1: [30, 34], l2: [-26, 20] }, 1, 'h']] },
+  blockHit: { k: [[{ t: -10, y: 1, x: -4, a1: [70, 104], a2: [58, 112], bf: 1, l1: [24, 30], l2: [-30, 18] }, 2, 'h'], [{ t: -4, y: 1, x: -2, a1: [66, 106], a2: [56, 114], bf: 1, l1: [28, 32], l2: [-28, 20] }, 1, 'h'], [{ t: -2, y: 1, x: -1, a1: [64, 108], a2: [54, 114], bf: 1, l1: [30, 34], l2: [-26, 20] }, 1, 'h']] },
+  dodge: { k: [[g({ t: -24, x: -2, y: 3, l1: [50, 70], l2: [-10, 50], sc: 50, cu: 6 }), 3, 'h'], [g({ t: -8, x: -1, y: 1, l1: [34, 36], l2: [-14, 24], sc: 20 }), 2], [g({}), 1, 'h']] },
+  roll: S.roll, hurt: S.hurt, knock: S.knock, down: S.down, getup: S.getup, defeat: S.defeat,
+  victory: { loop: 1, k: [[{ t: -4, a1: [176, 4], a2: [20, 130], l1: [14, 6], l2: [-14, 6], f: 2, sc: -40, cu: 14 }, 6, 'h'], [{ t: -6, y: 1, a1: [168, 30], a2: [22, 128], l1: [16, 10], l2: [-16, 8], f: 2, sc: -54, cu: 6 }, 3, 'h'], [{ t: -4, a1: [176, 4], a2: [20, 130], l1: [14, 6], l2: [-14, 6], f: 0, sc: -46, cu: -4 }, 6, 'h'], [g({ t: 4, f: 2, sc: -40, cu: 10 }), 4, 'h']] },
+  /* Quick Punch: one-two at full speed */
+  quick: { loop: 1, k: [[{ t: 18, x: 2, a1: [90, 0], a2: [30, 126], l1: [36, 26], l2: [-28, 8], sc: -84, f: 2 }, 1, 'h'], [{ t: 20, x: 2, a1: [36, 118], a2: [88, 0], bf: 1, l1: [36, 26], l2: [-28, 8], sc: -90, f: 2 }, 1, 'h'], [{ t: 18, x: 2, a1: [94, -4], a2: [30, 126], l1: [36, 26], l2: [-28, 8], sc: -80, f: 2 }, 1, 'h'], [{ t: 20, x: 2, a1: [36, 118], a2: [84, 4], bf: 1, l1: [36, 26], l2: [-28, 8], sc: -94, f: 2 }, 1, 'h']] },
+  /* Combo Breaker: hook, cross, uppercut, two-fist blast */
+  breaker: { k: [[g({ t: -6, x: -1, a1: [14, 120], l1: [22, 20], l2: [-22, 10] }), 1, 'h'], [g({ t: 20, x: 3, a1: [100, 56], l1: [38, 26], l2: [-30, 6], f: 2 }), 2, 'h'], [CROSS, 2, 'h'], [g({ t: 28, y: 2, x: 3, a1: [8, 150], l1: [50, 76], l2: [-20, 44] }), 1, 'h'], [{ t: -6, y: -2, x: 4, a1: [170, 6], a2: [20, 130], l1: [20, 30], l2: [-26, 20], f: 2, sc: 10 }, 2, 'h'],
+    [g({ t: -12, x: 2, a1: [-50, 120], a2: [-60, 130], l1: [30, 40], l2: [-20, 30] }), 2, 'h'], [{ t: 30, x: 7, a1: [90, 0], a2: [86, 2], bf: 1, l1: [60, 50], l2: [-58, 0], sc: -120, cu: 2, f: 2 }, 4, 'h'], [g({ t: 16, x: 4 }), 2], [g({}), 1, 'h']] },
+  /* ultimate: Thousand Wave Fist. Gather, barrage, rising finisher */
+  special: null,
+  ult: { air: 1, k: [[{ y: -3, t: 0, a1: [30, 130], a2: [20, 136], l1: [30, 40], l2: [-20, 30], sc: -30, cu: 18 }, 4, 'h'], [{ y: -4, t: -4, a1: [150, 30], a2: [140, 40], bf: 1, l1: [24, 30], l2: [-18, 24], sc: -10, cu: 22, f: 2 }, 6, 'h'],
+    [{ y: 0, t: 20, x: 2, a1: [90, 0], a2: [30, 126], l1: [40, 30], l2: [-30, 8], sc: -90, f: 2 }, 1, 'h'], [{ y: 0, t: 22, x: 2, a1: [36, 118], a2: [88, 0], bf: 1, l1: [40, 30], l2: [-30, 8], sc: -96, f: 2 }, 1, 'h'], [{ y: 0, t: 20, x: 2, a1: [96, -6], a2: [30, 126], l1: [40, 30], l2: [-30, 8], sc: -88, f: 2 }, 1, 'h'], [{ y: 0, t: 22, x: 2, a1: [36, 118], a2: [82, 6], bf: 1, l1: [40, 30], l2: [-30, 8], sc: -100, f: 2 }, 1, 'h'],
+    [{ y: 0, t: 20, x: 2, a1: [90, 0], a2: [30, 126], l1: [40, 30], l2: [-30, 8], sc: -92, f: 2 }, 1, 'h'], [{ y: 0, t: 22, x: 2, a1: [36, 118], a2: [88, 0], bf: 1, l1: [40, 30], l2: [-30, 8], sc: -98, f: 2 }, 1, 'h'], [{ y: 0, t: 20, x: 2, a1: [96, -6], a2: [30, 126], l1: [40, 30], l2: [-30, 8], sc: -86, f: 2 }, 1, 'h'], [{ y: 0, t: 22, x: 2, a1: [36, 118], a2: [82, 6], bf: 1, l1: [40, 30], l2: [-30, 8], sc: -102, f: 2 }, 1, 'h'],
+    [g({ y: 3, t: 28, x: 2, a1: [4, 150], l1: [56, 90], l2: [0, 60], sc: -60 }), 3, 'h'], [{ y: -6, t: -10, x: 3, a1: [174, 4], a2: [20, 130], l1: [12, 20], l2: [-30, 30], f: 2, sc: 30, cu: 20 }, 8, 'h'], [{ y: -3, t: -4, x: 2, a1: [150, 30], a2: [30, 120], l1: [20, 30], l2: [-14, 30] }, 4], [g({ y: -1 }), 1, 'h']] }
+};
+ANIMS.special = ANIMS.quick;
+DS4.GERAL_ANIMS = ANIMS;
+/* Geral's HD art: the picture the owner supplied (cut out, 208x220, lossless WebP, 11 KB) */
+const GERAL_HD = 'data:image/webp;base64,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';
+HERO.geral = { name: 'GERAL', rig: geralRig, anims: ANIMS, hp: 104, mp: 64, atk: 10, spd: 2.3, walk: 1.05, jump: 6.05, crit: .12, w: 9, h: 23,
+  combo: ['l1', 'l2', 'l3', 'l4', 'l5'], air: ['a1', 'a2', 'a3'], col: '#3fc8b4', col2: '#ffb347', special: 'Quick Punch', ult: 'Thousand Wave Fist',
+  tag: 'Bare-knuckle brawler. Fastest feet, shortest reach.', stats: [7, 4, 9, 8], hd: GERAL_HD, brawler: 1 };
+})();
+
+/* ---------- z_geral_b_play.js ---------- */
+/* =====================================================================
+   DS4 | GERAL (part 2: moves, skills with cooldowns, purchase, roster)
+   Controls (same buttons as everyone else):
+     ATK            jab, cross, hook, body blow, rising straight
+     UP + ATK       Uppercut, launches          cooldown 2.5 s
+     SPC            Quick Punch, rapid flurry   cooldown 3 s, 20 MP
+     HEAVY          Heavy Fist                  cooldown 4 s
+     HEAVY in combo Combo Breaker (after a hit lands)  cooldown 6 s
+     ULT            Thousand Wave Fist          ult meter
+   ===================================================================== */
+(function () {
+'use strict';
+const DS4 = window.DS4 = window.DS4 || {};
+const H = hex, TRx = (en, id) => (typeof LANG !== 'undefined' && LANG === 'id') ? id : en;
+const PRICE = 5000, QP_MP = 20;
+const CD = { qp: 180, hf: 240, cb: 360, up: 150 };
+DS4.CD = CD; DS4.PRICE = PRICE;
+
+/* ---------- ownership and choice. SAVE.char keeps 'sam'/'sya' so older versions never meet an unknown hero ---------- */
+/* three heroes now, and one of them has no blade: the selection screen is titled after characters */
+try { LOC.en['chars.title'] = 'Choose your hero'; LOC.id['chars.title'] = 'Pilih karaktermu'; } catch (e) {}
+DS4.owns = () => Array.isArray(SAVE.unlocked) && SAVE.unlocked.includes('geral');
+DS4.wantGeral = () => SAVE.ds4ch === 'geral' && DS4.owns();
+DS4.curCh = () => DS4.wantGeral() ? 'geral' : (SAVE.char === 'sya' ? 'sya' : 'sam');
+DS4.ensure = function () { try { SAVE.eq = SAVE.eq || {}; const e = SAVE.eq.geral; if (!e || typeof e !== 'object') SAVE.eq.geral = { sword: 'iron', armor: 'cloth' };
+    if (!SWORDS[SAVE.eq.geral.sword]) SAVE.eq.geral.sword = 'iron'; if (!ARMORS[SAVE.eq.geral.armor]) SAVE.eq.geral.armor = 'cloth';
+    SAVE.cleared = SAVE.cleared || {}; if (!SAVE.cleared.geral) SAVE.cleared.geral = {};
+    if (!Array.isArray(SAVE.unlocked)) SAVE.unlocked = ['sam', 'sya'];
+    if (SAVE.ds4ch && SAVE.ds4ch !== 'geral') SAVE.ds4ch = '';
+    if (SAVE.char !== 'sam' && SAVE.char !== 'sya') { if (SAVE.char === 'geral') SAVE.ds4ch = 'geral'; SAVE.char = 'sam'; }
+    if (window.MWU && MWU.X && MWU.X.WS) { const w = MWU.X.WS(); if (w && w.eq && !w.eq.geral) w.eq.geral = {}; } } catch (e) { console.warn('[DS4] ensure', e); } };
+DS4.ensure();
+{ const in0 = CLOUD.install; CLOUD.install = function () { const r = in0.apply(this, arguments); DS4.ensure(); try { HKEY.geral = null; } catch (e) {} return r; }; }
+{ const sh0 = UI.show; UI.show = function () { DS4.ensure(); return sh0.apply(this, arguments); }; }
+
+/* who plays in which slot. Slot 0 is SAM's place, slot 1 SYA's; Geral takes the place of the player who chose him (one Geral per match) */
+DS4.hostRoster = function () { const r = ['sam', 'sya'], P = NET.peerPf; if (!NET.on) return r;
+  if (!P || !P.ds4) { if (DS4.wantGeral() && !DS4.oldWarn) { DS4.oldWarn = 1; UI.toast('GERAL', TRx('Your partner runs an older version: Geral sits this match out.', 'Partnermu memakai versi lama: Geral tidak ikut di pertandingan ini.')); } return r; }
+  if (DS4.wantGeral()) r[NET.hi] = 'geral'; else if (P.gx) r[NET.gi] = 'geral'; return r; };
+DS4.roster = function () { DS4.ensure();
+  if (!G.coop) return [DS4.curCh()];
+  if (NET.on) { if (NET.role === 'guest') return (NET.ros || ['sam', 'sya']).slice(); if (NET.inGame && NET.lastRos) return NET.lastRos.slice(); return DS4.hostRoster(); }
+  return DS4.wantGeral() ? ['geral', 'sya'] : ['sam', 'sya']; };
+const cleanRos = r => { if (!Array.isArray(r) || r.length !== 2) return ['sam', 'sya']; const o = [r[0] === 'geral' ? 'geral' : 'sam', r[1] === 'geral' ? 'geral' : 'sya']; if (o[0] === 'geral' && o[1] === 'geral') o[1] = 'sya'; return o; };
+
+/* ---------- attack table ---------- */
+const A = ATK.geral = {
+  l1: { a: 'atk1', dur: 14, act: [3, 6], box: [2, -28, 24, 22], dm: .7, kb: [1, 0], nx: 6, lg: 1.2, arc: 'sm', ay: -16, snd: 'gp_jab' },
+  l2: { a: 'atk2', dur: 14, act: [3, 6], box: [2, -28, 26, 22], dm: .75, kb: [1.1, 0], nx: 6, lg: 1.3, arc: 'sm', ay: -16, snd: 'gp_jab' },
+  l3: { a: 'atk3', dur: 14, act: [3, 7], box: [0, -30, 26, 26], dm: .85, kb: [1.4, -.4], nx: 7, lg: 1.3, arc: 'h2', ay: -16, snd: 'gp_jab' },
+  l4: { a: 'atk4', dur: 14, act: [3, 7], box: [2, -22, 26, 20], dm: 1, kb: [1.8, 0], nx: 8, lg: 1.8, arc: 'h', ay: -12, snd: 'gp_jab' },
+  l5: { a: 'atk5', dur: 30, act: [6, 12], box: [0, -32, 32, 30], dm: 1.65, kb: [4.6, -2.8], knock: 1, hs: 6, sh: 3, lg: 3.2, arc: 'big', ay: -16, fin: 1, snd: 'gp_heavy' },
+  heavy: { a: 'heavy', dur: 42, act: [15, 20], box: [0, -30, 34, 26], dm: 2.5, kb: [4.6, -2.6], knock: 1, heavy: 1, hs: 9, sh: 5, armor: 1, lg: 3.4, arc: 'big', ay: -16, fin: 1, snd: 'gp_heavy' },
+  up: { a: 'upslash', dur: 33, act: [6, 13], box: [-2, -50, 26, 48], dm: 1.3, kb: [.4, -6.6], launch: 1, hop: -4.6, hopT: 6, arc: 'up', ay: -18, air: 1, snd: 'gp_upper' },
+  run: { a: 'runatk', dur: 27, act: [3, 12], box: [0, -26, 30, 22], dm: 1.3, kb: [3.2, -1.4], knock: 1, lg: 4.6, arc: 'h', ay: -14, snd: 'gp_jab' },
+  a1: { a: 'air1', dur: 15, act: [3, 8], box: [0, -30, 26, 26], dm: .7, kb: [.6, -2.2], nx: 6, arc: 'sm', ay: -15, air: 1, fl: 1, snd: 'gp_jab' },
+  a2: { a: 'air2', dur: 15, act: [3, 8], box: [0, -30, 26, 26], dm: .75, kb: [.6, -2.4], nx: 6, arc: 'sm', ay: -15, air: 1, fl: 1, snd: 'gp_jab' },
+  a3: { a: 'air3', dur: 24, act: [6, 12], box: [-2, -30, 28, 34], dm: 1.2, kb: [1.5, 4], knock: 1, arc: 'v', ay: -14, air: 1, fl: 1, fin: 1, snd: 'gp_heavy' },
+  dn: { a: 'airdown', plunge: 1, vx: 2.6, vy: 6.2, box: [-4, -24, 20, 28], dm: 1.1, kb: [1, 2], land: { a: 'airdownLand', dur: 24, box: [-24, -18, 48, 18], dm: 1.5, kb: [2.5, -3.5], knock: 1, hs: 6, sh: 5, fin: 1 } },
+  qp: { a: 'quick', dur: 42, act: [4, 33], re: [8, 12, 16, 20, 24, 28, 32], box: [2, -28, 26, 24], dm: .42, kb: [.6, -.3], hs: 1, spc: 1, arcs: [4, 10, 16, 22, 28], arc: 'sm', ay: -16, lg: .8 },
+  cb: { a: 'breaker', dur: 51, act: [3, 29], re: [9, 18], box: [0, -30, 28, 28], dm: .8, kb: [1, -.5], armor: 1, hs: 3, sh: 1, arcs: [3, 9, 18], arc: 'h', ay: -16, spc: 1, cb: 1 },
+  spc: { dm: .42, kb: [.6, -.3], spc: 1 }, ult: { dm: .5, kb: [.4, -.6], hs: 1, ult0: 1 }
+};
+const QPF = { dm: 1, kb: [3, -2], hs: 4, sh: 2, spc: 1 };
+const CBF = { a: 'breaker', dur: 51, act: [30, 36], box: [0, -32, 36, 30], dm: 2, kb: [5, -3], knock: 1, armor: 1, hs: 8, sh: 5, spc: 1, cb: 1, fin: 1 };
+const CBW = { dm: .9, kb: [3.5, -2.5], knock: 1, hs: 3, sh: 2, spc: 1 };
+const UB = { dm: .5, kb: [.4, -.6], hs: 1, ult0: 1 }, UF = { dm: 2.6, kb: [1.5, -7], launch: 1, hs: 10, sh: 8, ult0: 1 }, UW = { dm: 1.4, kb: [3, -4], knock: 1, hs: 4, sh: 3, ult0: 1 };
+DS4.ATK = { QPF, CBF, CBW, UB, UF, UW };
+ARCPAL.geral = 'wave';
+PC.wave = ['#ffffff', '#c8fff6', '#7ae8dc', '#2fb8b0', '#1a6a74'];
+
+/* ---------- effect sprites (teal swooshes, the wave), the HUD face and the portrait ---------- */
+DS4.art = function () { if (DS4.artOK && SPR.face && SPR.face.geral) return true; if (!SPR.arc || !SPR.wave || !SPR.face || !SPR.face.sam) return false; const WP = [H('#ffffff'), H('#9af0e6'), H('#2fb8b0')];
+  SPR.arc.geral = { h: arcFrames(14, 25, 165, 5, WP), h2: arcFrames(14, 150, 290, 5, WP), v: arcFrames(18, 20, 215, 6, WP), up: arcFrames(20, -10, 200, 6, WP), big: arcFrames(24, -30, 230, 8, WP), sm: arcFrames(11, 30, 160, 4, WP) };
+  SPR.wave.geral = arcFrames(18, 30, 150, 9, WP);
+  SPR.face = SPR.face || {}; SPR.face.geral = pbc(10, 9, p => { const h = DS4.geralRig().head; p.bmp(h.bmp, h.pal, 0, 0); });
+  DS4.artOK = 1; return true; };
+{ const tryArt = () => { if (!DS4.art()) setTimeout(tryArt, 60); }; tryArt(); }
+DS4.portrait = function () { if (DS4._port) return DS4._port; try { const X = window.STORYX, D = X && X.D;
+    if (D && !D.chars.geral) D.chars.geral = { name: 'GERAL', color: '#3fc8b4', voice: [560, 'square'], side: 'L', look: { skin: '#c48558', hair: '#2b1d17', style: 'short', eye: '#3a2418', cloth: '#1f5a62', cloth2: '#e08a2e', trim: '#2fb8b0' } };
+    DS4._port = HERO.geral.hd; } catch (e) { console.warn('[DS4] portrait', e); try { DS4.art(); DS4._port = faceImg('geral'); } catch (e2) { DS4._port = ''; } }
+  if (typeof HDART !== 'undefined' && DS4._port) HDART.geral = DS4._port; return DS4._port; };
+
+/* ---------- sounds: punches need weight, not a blade's swish ---------- */
+const GSFX = {
+  gp_jab(p) { this.noise(.06, .42, 'lowpass', 1500 * p, 420, 1); this.tone('sine', 170 * p, 60, .08, .45); },
+  gp_heavy() { this.noise(.24, .75, 'lowpass', 1000, 70, .8); this.tone('sine', 95, 28, .32, .8); this.tone('square', 190, 60, .14, .16); },
+  gp_upper() { this.tone('sawtooth', 210, 760, .18, .14); this.noise(.16, .45, 'bandpass', 600, 2400, 1.2); },
+  gp_charge() { this.tone('triangle', 280, 980, .42, .1); this.noise(.4, .18, 'bandpass', 500, 2600, 1.4); },
+  gp_wave() { this.noise(1, .6, 'bandpass', 380, 1700, .7); this.tone('sine', 150, 55, .9, .42); [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, .3, .08, i * .06)); }
+};
+const playG = (n, p) => { const A = AU; if (!A.ctx || A.ctx.state !== 'running') return; const now = A.ctx.currentTime; if (A.last[n] && now - A.last[n] < .035) return; A.last[n] = now; try { GSFX[n].call(A, p || 1); } catch (e) {} };
+{ const s0 = AU.sfx; AU.sfx = function (n, p) { if (!GSFX[n]) return s0.apply(this, arguments); if (NET.emit && NET.depth === 0 && NET.evq.length < 400) NET.evq.push(['sfx', n, p]); NET.depth++; try { playG(n, p); } finally { NET.depth--; } };
+  if (NET.orig && NET.orig.sfx) { const o0 = NET.orig.sfx; NET.orig.sfx = function (n, p) { if (GSFX[n]) return playG(n, p); return o0.apply(this, arguments); }; } }
+
+/* ---------- the player ---------- */
+const P = Player.prototype;
+const isG = p => p && p.ch === 'geral';
+const fist = (p, a) => { const b = a && a.box || [0, -28, 24, 22]; return [p.x + p.face * (b[0] + b[2] * .8), p.y + b[1] + b[3] * .45]; };
+const impact = (p, a, big) => { const [x, y] = fist(p, a); sparks(x, y, big ? 12 : 6, 'wave', big ? 2.6 : 1.8); if (big || SAVE.set.q > 0) fxAdd({ k: 'ring', set: big ? 'big' : 'ice', x, y }); };
+const deny = (p, k) => { AU.sfx('err'); if (G.time - (p.dnT || -99) > 30) { p.dnT = G.time; const s = Math.ceil(p.gcd[k] / 60); label(s + 's', p.x, p.y - 34, '#9af0e6'); } };
+{ const u0 = P.update; P.update = function () { if (isG(this)) { const c = this.gcd || (this.gcd = { qp: 0, hf: 0, cb: 0, up: 0 }); for (const k in c) if (c[k] > 0) c[k]--; } return u0.apply(this, arguments); }; }
+{ const r0 = P.refresh; P.refresh = function () { const r = r0.apply(this, arguments); if (isG(this)) { this.arc = 'geral'; if (!this.gcd) this.gcd = { qp: 0, hf: 0, cb: 0, up: 0 }; } return r; }; }
+{ const d0 = P.dodge; P.dodge = function () { const r = d0.apply(this, arguments); if (isG(this)) this.cool.dodge = 26; return r; }; }
+{ const st0 = P.start; P.start = function (k) { if (!isG(this)) return st0.apply(this, arguments); const c = this.gcd || (this.gcd = { qp: 0, hf: 0, cb: 0, up: 0 });
+    if (k === 'up') { if (c.up > 0) k = this.st === 'atk' && this.ci < this.H.combo.length ? this.H.combo[Math.min(this.ci, this.H.combo.length - 1)] : 'l1'; else c.up = CD.up; }
+    else if (k === 'heavy') { if (c.hf > 0) { deny(this, 'hf'); return; } c.hf = CD.hf; }
+    else if (k === 'cb') { if (c.cb > 0) { deny(this, 'cb'); return; } c.cb = CD.cb; }
+    st0.call(this, k); if (A[k] && !A[k].plunge) this.ca = A[k];                    /* no weapon-kind timing on bare fists */
+    if (k === 'cb') { label(TRx('COMBO BREAKER', 'COMBO BREAKER'), this.x, this.y - 40, '#9af0e6', 1); }
+    if (k === 'qp') label(TRx('QUICK PUNCH', 'QUICK PUNCH'), this.x, this.y - 40, '#9af0e6', 1); }; }
+{ const ac0 = P.acts; P.acts = function (pad, mx, my) { if (!isG(this)) return ac0.apply(this, arguments); const c = this.gcd || (this.gcd = { qp: 0, hf: 0, cb: 0, up: 0 });
+    if (IN.take(pad, 'ult')) { if (this.ult >= 100) { this.startUlt(); return 1; } AU.sfx('err'); }
+    if (IN.take(pad, 'spc')) { if (this.mp >= QP_MP && c.qp <= 0) { this.mp -= QP_MP; c.qp = CD.qp; this.start('qp'); return 1; } if (c.qp > 0) deny(this, 'qp'); else AU.sfx('err'); }
+    if (IN.take(pad, 'potion')) this.potion();
+    if (IN.take(pad, 'dodge') && this.cool.dodge <= 0) { this.dodge(mx); return 1; }
+    if (IN.take(pad, 'heavy')) { if (!this.onGround) { this.start('dn'); return 1; } if (c.hf <= 0) { this.start('heavy'); return 1; } deny(this, 'hf'); return 0; }
+    if (IN.take(pad, 'atk') || (pad.down.atk && this.t > 3 && this.st === 'free')) {
+      if (!this.onGround) { if (my > .5) { this.start('dn'); return 1; } const l = this.H.air; if (this.ai < l.length) { this.start(l[this.ai++]); return 1; } return 0; }
+      if (my < -.5) { if (this.nearChest()) return 0; if (c.up <= 0) { this.start('up'); return 1; } }
+      if (this.runT > 16) { this.start('run'); return 1; }
+      this.ci = 0; this.start(this.H.combo[0]); return 1; }
+    return 0; }; }
+{ const at0 = P.attack; P.attack = function (pad, mx, my) { if (!isG(this)) return at0.apply(this, arguments); let a = this.ca; const t = this.t, c = this.gcd;
+    /* Combo Breaker: HEAVY while a basic combo is connecting */
+    if (pad.buf.heavy > 0 && a && a.nx && !a.air && this.onGround && this.hs.size && t >= a.act[0]) { IN.take(pad, 'heavy');
+      if (c.cb <= 0) { this.start('cb'); return; } if (t > a.act[1] && c.hf <= 0) { this.start('heavy'); return; } deny(this, c.cb > 0 ? 'cb' : 'hf'); }
+    if (a === A.heavy && t < 15) { if (t === 1) AU.sfx('gp_charge'); if (t % 2 === 0) { const an = rnd(TAU); pt(this.x - this.face * 4 + Math.cos(an) * 16, this.y - 14 + Math.sin(an) * 14, -Math.cos(an) * 1.6, -Math.sin(an) * 1.6, 10, PC.wave, 1, 0, 1); } }
+    if (a === A.cb && t === 29) { this.ca = a = CBF; this.hs.clear(); }
+    const n0 = this.hs.size; at0.call(this, pad, mx, my); const hit = this.hs.size > n0;
+    if (hit) impact(this, this.ca, !!(this.ca.heavy || this.ca.knock || this.ca === CBF));
+    if (this.st !== 'atk') return;
+    if (a === A.heavy && t === 15) { quake(this.x + this.face * 26, this.y, 5); ring(this.x + this.face * 22, this.y - 14, 'ice'); G.shake = Math.max(G.shake, 4); }
+    if (this.ca === A.qp && t === 35) { this.hs.clear(); if (this.hitTest(QPF, [2, -30, 30, 26])) impact(this, A.qp, true); fxAdd({ k: 'arc', set: 'geral', n: 'big', x: this.x + this.face * 8, y: this.y - 16, face: this.face }); AU.sfx('gp_heavy'); }
+    if (this.ca === A.qp && t % 4 === 1 && t < 33 && SAVE.set.q > 0) fxAdd({ k: 'ghost', S: this.S, an: this.an, at: this.at, x: this.x + this.face * 3, y: this.y, face: this.face, col: '#7ae8dc' });
+    if (this.ca === CBF && t === 31) { G.shots.push({ kind: 'wave', set: 'geral', x: this.x + this.face * 18, y: this.y - 15, vx: this.face * 4.6, vy: 0, dmg: 0, from: 'p', src: this, life: 34, r: 13, pierce: 1, hs: new Set(), a: CBW, t: 0, ghost: 1 }); AU.sfx('gp_wave'); G.shake = Math.max(G.shake, 4); ring(this.x + this.face * 16, this.y - 14, 'big'); } }; }
+
+/* ultimate: Thousand Wave Fist */
+{ const su0 = P.startUlt; P.startUlt = function () { if (isG(this)) this.H.ult = TRx('THOUSAND WAVE FIST', 'TINJU SERIBU OMBAK'); return su0.apply(this, arguments); }; }
+{ const ul0 = P.ultimate; P.ultimate = function () { if (!isG(this)) return ul0.apply(this, arguments); const t = this.t; this.vx = 0; this.vy = 0; this.noG = 1; this.inv = 10;
+    if (t < 30) { if (t % 2 === 0) { const an = rnd(TAU); pt(this.x + Math.cos(an) * 30, this.y - 14 + Math.sin(an) * 26, -Math.cos(an) * 2, -Math.sin(an) * 2, 14, PC.wave, 1, 0, 1); } if (t === 10) { AU.sfx('ultcharge'); ring(this.x, this.y - 14, 'ice'); } }
+    if (t >= 30 && t < 54) { this.x += this.face * .35; if (t % 3 === 0) { this.hs.clear(); if (this.hitTest(UB, [0, -32, 40, 32])) { const [x, y] = fist(this, { box: [0, -32, 40, 32] }); sparks(x + rnd(-6, 6), y + rnd(-8, 8), 4, 'wave', 2); } AU.sfx('gp_jab', 1 + (t % 9) * .05); }
+      if (t % 2 === 0) { fxAdd({ k: 'arc', set: 'geral', n: 'sm', x: this.x + this.face * (14 + rnd(0, 12)), y: this.y - 10 - rnd(0, 14), face: this.face, flip: (t / 2) & 1 }); if (SAVE.set.q > 0) fxAdd({ k: 'ghost', S: this.S, an: this.an, at: this.at, x: this.x + this.face * rnd(2, 8), y: this.y, face: this.face, col: '#7ae8dc' }); } }
+    if (t === 63) { this.hs.clear(); this.hitTest(UF, [-6, -64, 42, 62]); AU.sfx('gp_heavy'); AU.sfx('ult'); G.shake = 10; G.flash = 6; ring(this.x + this.face * 10, this.y - 20, 'big'); quake(this.x, this.y, 6);
+      for (const d of [1, -1]) G.shots.push({ kind: 'wave', set: 'geral', x: this.x + d * 16, y: this.y - 16, vx: d * 5.2, vy: 0, dmg: 0, from: 'p', src: this, life: 44, r: 16, pierce: 1, hs: new Set(), a: UW, t: 0, ghost: 1 });
+      AU.sfx('gp_wave'); for (let i = 0; i < 18; i++) pt(this.x + rnd(-18, 18), this.y - rnd(0, 6), rnd(-1.2, 1.2), rnd(-4, -1.5), rndi(18, 30), PC.wave, 2, .12, 1); }
+    if (t > 63 && t < 86 && t % 3 === 0) pt(this.x + this.face * rnd(0, 10), this.y - 40 - rnd(0, 20), rnd(-.5, .5), rnd(-1, .2), 16, PC.wave, 1, .05, 1);
+    if (t >= 100) { this.st = 'free'; G.dim = 0; } }; }
+
+/* the rig never holds a blade, whatever is equipped (the weapon only adds its power to the fists) */
+if (window.MWU) { const dr0 = MWU.dress; MWU.dress = function (ch, R, e) { R = dr0 ? dr0.apply(this, arguments) : R; if (ch === 'geral' && R) { R.w1 = null; R.w2 = null; } return R; };
+  const dd0 = MWU.dressed; MWU.dressed = function (ch, H0, e, R) { if (ch === 'geral') e = Object.assign({}, e, { sword: 'iron' }); return dd0 ? dd0.call(this, ch, H0, e, R) : undefined; }; }
+
+/* ---------- multiplayer: loadout, roster and the Geral player's own gear ---------- */
+/* PvP balance (measured with a same-device duel, button-mash pattern, 12 s): SAM 21.0, SYA 12.4, Geral 11.0 % of HP per second.
+   Fists are lighter than swords, so in duels Geral's hits get +15% (about SYA's level, below SAM). His Uppercut pops the
+   opponent up a little; there is still no knockdown and no juggle (PvP hit pause and invulnerability stay as they were). */
+DS4.PVP_DMG = 1.15;
+{ const h0 = PVP.hit; PVP.hit = function (att, q, a, dir) { if (!att || att.ch !== 'geral' || !att.s) return h0.apply(this, arguments);
+    const s = att.s, m = s.dmgMul; s.dmgMul = m * DS4.PVP_DMG; let r; try { r = h0.apply(this, arguments); } finally { s.dmgMul = m; }
+    if (r === 'hit' && a && a.launch && !a.ult0 && q && q.alive && q.st === 'hurt') { q.vy = Math.min(q.vy || 0, -3.4); q.onGround = false; }
+    return r; }; }
+
+if (window.PVP) {
+  const cl0 = PVP.clean; PVP.clean = function (p) { const o = cl0.apply(this, arguments); p = p || {}; const e = (p.eq && p.eq.geral) || {};
+    o.eq.geral = { sword: SWORDS[e.sword] ? e.sword : 'iron', armor: ARMORS[e.armor] ? e.armor : 'cloth' }; o.ds4 = p.ds4 === 1 ? 1 : 0; o.gx = p.gx === 1 ? 1 : 0; return o; };
+  const mp0 = PVP.myPf; PVP.myPf = function () { DS4.ensure(); const o = mp0.apply(this, arguments); o.ds4 = 1; o.gx = DS4.wantGeral() ? 1 : 0; return o; };
+  const pf0 = PVP.pfFor; PVP.pfFor = function (ch) { if (ch === 'geral' && NET.on && NET.role === 'host' && NET.peerPf && G.lvl) { const r = NET.lastRos || DS4.hostRoster();
+      if (r[NET.gi] === 'geral') { const Pp = Object.assign({}, NET.peerPf); if (G.lvl.i === 9) Pp.lvl = 20; return Pp; } } return pf0.apply(this, arguments); };
+  const in0 = PVP.intro; PVP.intro = function () { const r = G.coop ? DS4.roster() : ['sam', 'sya']; if (r[0] === 'sam' && r[1] === 'sya') return in0.apply(this, arguments);
+    let el = document.getElementById('pvpi'); if (el) el.remove(); el = document.createElement('div'); el.id = 'pvpi'; el.setAttribute('aria-hidden', 'true'); const art = ch => ch === 'geral' ? DS4.portrait() : HDART[ch];
+    el.innerHTML = `<div class="h l"><img src="${art(r[0])}" alt="" style="image-rendering:pixelated"><b>${HERO[r[0]].name}</b><span>${esc(this.nameOf(0))}</span></div><div class="h r"><img src="${art(r[1])}" alt="" style="image-rendering:pixelated"><b>${HERO[r[1]].name}</b><span>${esc(this.nameOf(1))}</span></div><i class="vs">VS</i>`;
+    document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1700); setTimeout(() => el.remove(), 2100); };
+}
+{ const s0 = NET.send; NET.send = function (o) { if (o && o.t === 'start' && this.role === 'host') { const r = DS4.hostRoster(); this.lastRos = r; o.ros = r;
+      if (r.includes('geral')) { o.eq = Object.assign({}, o.eq || {}); o.eq.geral = r[this.hi] === 'geral' ? SAVE.eq.geral : (this.peerPf && this.peerPf.eq.geral) || { sword: 'iron', armor: 'cloth' }; } }
+    return s0.call(this, o); }; }
+{ const gs0 = NET.guestStart; NET.guestStart = function (m) { this.ros = cleanRos(m && m.ros); try { HKEY.geral = null; } catch (e) {} return gs0.apply(this, arguments); }; }
+{ const e0 = NET.end; NET.end = function () { this.lastRos = null; this.ros = null; return e0.apply(this, arguments); }; }
+{ const bh0 = window.bakeHero; window.bakeHero = function (ch) {
+    if (ch === 'geral' && NET.on && NET.role === 'host' && NET.peerPf && (NET.lastRos || [])[NET.gi] === 'geral') { const e = NET.peerPf.eq.geral, key = 'peer|' + e.sword + '|' + e.armor; if (HKEY.geral === key && HSHEET.geral) return;
+      const R = HERO.geral.rig(SWORDS[e.sword], ARMORS[e.armor]); R.w1 = R.w2 = null; HSHEET.geral = bakeAll(R, HERO.geral.anims, HFW, HFH, HOX, HOY); HKEY.geral = key; return; }
+    if (ch === 'geral') DS4.ensure(); return bh0.apply(this, arguments); }; }
+{ const sl0 = window.startLevel; window.startLevel = function () { DS4.ensure(); DS4.art(); return sl0.apply(this, arguments); }; }
+
+/* ---------- HUD: the four skill cooldowns beside Geral's bars ---------- */
+{ const hd0 = window.drawHUD; const ICO = [['qp', 'Q'], ['hf', 'H'], ['cb', 'C'], ['up', 'U']];
+  window.drawHUD = function (c) { if (!SPR.face.geral) DS4.art(); hd0.apply(this, arguments); try { const VW = G.SW; G.players.forEach((p, i) => { if (!isG(p) || !p.gcd) return; const r = i === 1;
+      ICO.forEach(([k, l], j) => { const x = r ? VW - 24 - 104 - (j + 1) * 11 : 24 + 104 + j * 11, y = 5, cd = p.gcd[k] / CD[k], ok = cd <= 0 && (k !== 'qp' || p.mp >= QP_MP);
+        c.fillStyle = '#1a1224'; c.fillRect(x - 1, y - 1, 11, 11); c.fillStyle = ok ? '#1f5a62' : '#2a2030'; c.fillRect(x, y, 9, 9);
+        if (cd > 0) { c.fillStyle = 'rgba(8,6,14,.75)'; c.fillRect(x, y, 9, Math.ceil(9 * cd)); }
+        txt(c, l, x + 5, y + 2, ok ? '#c8fff6' : '#6a6478', 1, 1); if (ok) { c.fillStyle = '#7ae8dc'; c.fillRect(x, y + 8, 9, 1); } }); }); } catch (e) {} }; }
+/* touch buttons show the remaining cooldown as a dark sweep (written at most 10 times a second, only when it changes) */
+{ const css = document.createElement('style'); css.textContent = '#touch .tb.ds4cd::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(rgba(4,2,8,.72) calc(var(--cd,0) * 1turn),transparent 0)}'; document.head.appendChild(css);
+  const last = {}; setInterval(() => { try { const p = G.state === 'play' && G.players && G.players[NET.on ? (NET.role === 'guest' ? NET.gi : NET.hi) : 0]; const on = isG(p) && p.gcd;
+      for (const [b, k] of [['spc', 'qp'], ['heavy', 'hf']]) { const v = on ? Math.round(Math.max(0, p.gcd[k] / CD[k]) * 20) / 20 : 0; if (last[b] === v) continue; last[b] = v; const el = TCH.querySelector('[data-b="' + b + '"]'); if (!el) continue; el.classList.toggle('ds4cd', v > 0); el.style.setProperty('--cd', v); } } catch (e) {} }, 100); }
+
+/* ---------- buy and choose ---------- */
+DS4.buy = function () { DS4.ensure(); if (DS4.owns()) { UI.toast('GERAL', TRx('Already yours.', 'Sudah kamu miliki.')); return; }
+  if (SAVE.gold < PRICE) { AU.sfx('err'); UI.toast('GERAL', TRx('You need ' + PRICE.toLocaleString('en-US') + ' gold.', 'Butuh ' + PRICE.toLocaleString('id-ID') + ' emas. Emasmu: ' + (SAVE.gold | 0).toLocaleString('id-ID') + '.')); return; }
+  SAVE.gold -= PRICE; SAVE.unlocked.push('geral'); SAVE.ds4ch = 'geral'; saveGame(); try { CLOUD.queue(1); } catch (e) {}
+  AU.sfx('levelup'); try { UI.note('level', { t: TRx('GERAL joins you', 'GERAL bergabung'), s: TRx('Saved to your account. Picked as your hero.', 'Tersimpan di akunmu dan langsung dipilih.'), ic: 'crown' }); } catch (e) { UI.toast('GERAL', TRx('Joined your team', 'Bergabung dengan timmu')); }
+  try { UI.rerender ? UI.rerender() : UI.show(UI.cur); } catch (e) {} };
+DS4.pick = function (ch) { DS4.ensure(); if (ch === 'geral') { if (!DS4.owns()) return; SAVE.ds4ch = 'geral'; } else { SAVE.ds4ch = ''; SAVE.char = ch === 'sya' ? 'sya' : 'sam'; }
+  saveGame(); if (NET.on && NET.peer) try { NET.send({ t: 'pf', p: PVP.myPf() }); } catch (e) {} };
+{ const wb0 = UIX.wbuy; UIX.wbuy = function (k) { if (k === 'geral') return DS4.buy.call(this); return wb0.apply(this, arguments); }; }
+UIX.sel = function (x) { DS4.pick(x); this.show('chars'); };
+UIX.ds4pick = function (x) { DS4.pick(x); UI.toast(TRx('Hero', 'Karakter'), (HERO[x] || HERO.sam).name); try { UI.rerender ? UI.rerender() : UI.show(UI.cur); } catch (e) {} };
+
+const skills = () => [[TRx('Quick Punch', 'Quick Punch'), 'SPC', TRx('rapid flurry, 3 s, 20 MP', 'pukulan cepat bertubi-tubi, 3 dtk, 20 MP')], [TRx('Heavy Fist', 'Heavy Fist'), 'HEAVY', TRx('huge damage, 4 s', 'damage besar, 4 dtk')],
+  [TRx('Combo Breaker', 'Combo Breaker'), TRx('HEAVY in a combo', 'HEAVY saat kombo kena'), TRx('punch chain + shockwave, 6 s', 'rentetan pukulan + gelombang kejut, 6 dtk')], [TRx('Uppercut', 'Uppercut'), '↑ + ATK', TRx('launches the enemy, 2.5 s', 'melontarkan musuh, 2,5 dtk')],
+  [TRx('Thousand Wave Fist', 'Tinju Seribu Ombak'), 'ULT', TRx('ultimate barrage and tidal wave', 'rentetan tinju dan ombak raksasa')]];
+DS4.card = function () { const H0 = HERO.geral, own = DS4.owns(), on = DS4.wantGeral(), nm = ['power', 'guard', 'speed', 'crit'], si = ['sword', 'shield', 'wing', 'eye'];
+  const ic = k => { try { return img(k, 'si'); } catch (e) { return ''; } };
+  const btn = !own ? `<button class="pri" data-a="wbuy:geral" ${SAVE.gold < PRICE ? 'disabled' : ''}>${ic('coin')}${PRICE.toLocaleString(TRx('en-US', 'id-ID'))}</button>${SAVE.gold < PRICE ? `<small class="ds4need">${TRx('Your gold: ', 'Emasmu: ')}${(SAVE.gold | 0).toLocaleString(TRx('en-US', 'id-ID'))}</small>` : ''}`
+    : `<button data-a="sel:geral" ${on ? 'disabled' : ''}>${on ? t('selected') : t('select', { n: H0.name })}</button>`;
+  return `<div class="card hero ds4g ${on ? 'on' : ''} ${own ? '' : 'locked'}" style="--c:${H0.col}"><div class="pvw"><img class="art" src="${DS4.portrait()}" alt="GERAL" style="image-rendering:pixelated"><canvas data-pv="geral" width="64" height="56"></canvas></div><div class="ci"><h3>GERAL${own ? '' : ` <span class="ds4tag">${TRx('NEW', 'BARU')}</span>`}</h3><p>${TRx('Bare-knuckle brawler. Fastest feet and highest jump, shortest reach. Equipped weapons only add their power to his fists.', 'Petarung tangan kosong. Paling lincah dan lompatan paling tinggi, jangkauan paling pendek. Senjata yang dipasang hanya menambah kekuatan tinjunya.')}</p>
+    <div class="stats">${H0.stats.map((v, i) => `<label>${ic(si[i])}<em>${t('stat.' + nm[i])}</em><span><i style="width:${v * 10}%"></i></span><b>${v}</b></label>`).join('')}</div>
+    <ul class="ds4sk">${skills().map(s => `<li><b>${s[0]}</b><kbd>${s[1]}</kbd><small>${s[2]}</small></li>`).join('')}</ul>${btn}</div></div>`; };
+{ const c0 = UI.S.chars; UI.S.chars = function () { let h = c0.apply(this, arguments); DS4.ensure(); try { if (!HSHEET.geral) { HKEY.geral = null; bakeHero('geral'); } } catch (e) {}
+    if (DS4.wantGeral()) h = h.replace(/<div class="card hero on"/g, '<div class="card hero"').replace(/<button data-a="sel:(sam|sya)" disabled>[^<]*<\/button>/g, (m, ch) => `<button data-a="sel:${ch}">${t('select', { n: HERO[ch].name })}</button>`);
+    const k = h.indexOf('</div><div class="row">'); return k > 0 ? h.slice(0, k) + DS4.card() + h.slice(k) : h + DS4.card(); }; }
+{ const w0 = UI.S.wshop; if (w0) UI.S.wshop = function () { let h = w0.apply(this, arguments); const own = DS4.owns();
+    const row = `<li class="wr ds4row"><span class="ic"><img src="${DS4.portrait()}" alt="" style="image-rendering:pixelated"></span><div class="tx"><b>GERAL</b><small>${TRx('New hero · bare-knuckle brawler. Yours for good once bought.', 'Karakter baru · petarung tinju. Setelah dibeli, tersimpan permanen di akunmu.')}</small></div><div class="acts">${own ? `<span class="tag">${TRx('Owned', 'Dimiliki')}</span><button data-a="ds4pick:geral" ${DS4.wantGeral() ? 'disabled' : ''}>${DS4.wantGeral() ? t('selected') : TRx('Use', 'Pakai')}</button>` : `<button class="pri" data-a="wbuy:geral" ${SAVE.gold < PRICE ? 'disabled' : ''}>${(() => { try { return img('coin', 'ci'); } catch (e) { return ''; } })()}${PRICE}</button>`}</div></li>`;
+    const k = h.indexOf('<ul class="items wl">'); return k >= 0 ? h.slice(0, k + 21) + `<li class="ds4hd"><b>${TRx('Heroes', 'Karakter')}</b></li>` + row + `<li class="ds4hd"><b>${TRx('Items', 'Item')}</b></li>` + h.slice(k + 21) : h; }; }
+/* Geral in the gear screens, once owned */
+const whoBtn = (h, act, cur) => { if (!DS4.owns()) return h; return h.replace(new RegExp('(<button class="seg[^"]*" data-a="' + act + ':sya"[^>]*>SYA</button>)'), (m) => m + `<button class="seg ${cur === 'geral' ? 'on' : ''}" data-a="${act}:geral">GERAL</button>`); };
+{ const i0 = UI.S.inv; UI.S.inv = function () { DS4.ensure(); return whoBtn(i0.apply(this, arguments), 'who', this.who); }; }
+if (UI.S.wbag) { const b0 = UI.S.wbag; UI.S.wbag = function () { DS4.ensure(); return whoBtn(b0.apply(this, arguments), 'wwho', window.MWU && MWU.ui ? MWU.ui.who : ''); }; }
+/* the co-op / duel room says who plays Geral */
+for (const n of ['room', 'pvproom']) if (UI.S[n]) { const r0 = UI.S[n]; UI.S[n] = function () { let h = r0.apply(this, arguments); try { if (!NET.on || !DS4.owns()) return h; const me = DS4.wantGeral();
+      const line = `<div class="row ds4room"><span class="lb">GERAL</span><button class="seg ${me ? 'on' : ''}" data-a="ds4room:1">${TRx('Play as Geral', 'Main sebagai Geral')}</button><button class="seg ${me ? '' : 'on'}" data-a="ds4room:0">${(HERO[SAVE.char] || HERO.sam).name}</button><span class="hint">${TRx('One Geral per match; if both choose him, the host plays him.', 'Satu Geral per pertandingan; kalau keduanya memilih, host yang memakai.')}</span></div>`;
+      const k = h.lastIndexOf('<div class="row end">'); return k > 0 ? h.slice(0, k) + line + h.slice(k) : h + line; } catch (e) { return h; } }; }
+UIX.ds4room = function (x) { DS4.pick(x === '1' ? 'geral' : SAVE.char); this.rerender ? this.rerender() : this.show(this.cur); };
+
+const css = document.createElement('style'); css.id = 'ds4-geral-css'; css.textContent = `
+.card.ds4g .art{image-rendering:pixelated;background:radial-gradient(ellipse at 50% 70%,#1f5a62 0,#0b1a1e 70%)}
+.card.ds4g.locked .art{filter:saturate(.55) brightness(.8)}
+.ds4tag{display:inline-block;margin-left:6px;padding:0 6px;font-size:.7em;letter-spacing:.08em;color:#06201e;background:#7ae8dc;border-radius:2px;vertical-align:2px}
+.ds4sk{list-style:none;margin:6px 0;padding:0;display:grid;gap:2px}
+.ds4sk li{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;font-size:12.5px;line-height:1.3}.ds4sk li small{flex:1 1 150px}
+.ds4sk b{color:#c8fff6;font-weight:600;white-space:nowrap}.ds4sk kbd{font:inherit;font-size:11px;color:#1a0d05;background:#e6b65c;padding:0 4px;border-radius:2px;white-space:nowrap}.ds4sk small{color:var(--dim,#b3a391)}
+.ds4need{display:block;font-size:12px;color:#ff9a8a;margin-top:2px}
+.ds4hd{background:none!important;border:0!important;padding:6px 2px 2px!important}.ds4hd b{font-size:12px;letter-spacing:.08em;color:var(--gold,#e6b65c)}
+.ds4row .ic img{width:32px;height:32px;object-fit:cover;object-position:50% 20%}
+.ds4room{align-items:center;gap:6px}
+`; document.head.appendChild(css);
+console.log('[DS4] Geral ready: price ' + PRICE + ' gold');
+
+/* title art safety net: if a hero's canvas ever comes up empty (seen on a phone: SAM and SYA missing from the title), put the stored portrait back */
+DS4.heroCheck = function () { try { for (const el of document.querySelectorAll('.dsHero [data-hero]')) { const c = el.querySelector('canvas'), id = el.dataset.hero; if (!c || !HDART[id]) continue;
+      let seen = 0; const x = c.getContext('2d'), w = c.width, h = c.height; for (const [fx, fy] of [[.5, .3], [.5, .5], [.4, .6], [.6, .6], [.5, .8]]) if (x.getImageData((w * fx) | 0, (h * fy) | 0, 1, 1).data[3] > 8) seen++;
+      if (!seen) { el.textContent = ''; const im = new Image(); im.alt = ''; im.src = HDART[id]; el.appendChild(im); el.classList.remove('hd'); console.warn('[DS4] title art for ' + id + ' was empty, portrait restored'); } } } catch (e) {} };
+{ const sh0 = UI.show; UI.show = function (n) { const r = sh0.apply(this, arguments); if (n === 'title') { clearTimeout(DS4._hc1); clearTimeout(DS4._hc2); DS4._hc1 = setTimeout(DS4.heroCheck, 1200); DS4._hc2 = setTimeout(DS4.heroCheck, 5200); } return r; }; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(DS4.heroCheck, 600); });
+})();
+
+/* ---------- z_music.js ---------- */
+/* =====================================================================
+   DS4 | MUSIC
+   New background themes: calm fantasy-adventure pieces written for the
+   game (original, no licence needed). Each is rendered once by the
+   browser into a short audio loop (no audio file to download, 0 KB), then
+   played as a seamless loop: no per-note work while you play, so it is
+   also lighter than the old note-by-note music.
+     Lantern Road   title, lobby, camp            G major, 3/4, harp + pad + flute
+     Green Horizon  forest, village, snow maps    D major, flute over harp
+     Quiet Depths   caves, castles, lairs         A dorian, bells over a warm drone
+   Boss, dragon and story music stay as they were. Settings: music volume,
+   a mute switch, and a choice between the new and the classic music.
+   ===================================================================== */
+(function () {
+'use strict';
+const TR = (en, id) => (typeof LANG !== 'undefined' && LANG === 'id') ? id : en;
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+/* chord = [root midi, intervals] ; melody bars = [[beat, beats, midi], ...] */
+const C3 = { maj: [0, 4, 7], min: [0, 3, 7], sus: [0, 5, 7], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
+const THEMES = {
+  lantern: { name: 'Lantern Road', bpm: 70, meter: 3, arp: [0, 1, 2, 3, 2, 1], arpStep: .5, flute: 1, bells: 0,
+    chords: [[55, 'maj'], [50, 'maj', 54], [52, 'min'], [48, 'maj'], [55, 'maj', 59], [57, 'min'], [50, 'maj'], [50, 'sus'], [52, 'min'], [48, 'maj'], [55, 'maj'], [50, 'maj'], [52, 'min'], [48, 'maj'], [57, 'm7'], [50, 'maj']],
+    mel: [[[0, 2, 83], [2, 1, 81]], [[0, 2, 81], [2, 1, 74]], [[0, 1.5, 79], [1.5, .5, 78], [2, 1, 76]], [[0, 3, 76]], [[0, 1, 74], [1, 1, 79], [2, 1, 83]], [[0, 2, 84], [2, 1, 83]], [[0, 3, 81]], [[1, 2, 78]],
+      [[0, 2, 83], [2, 1, 79]], [[0, 2, 88], [2, 1, 86]], [[0, 1.5, 86], [1.5, 1.5, 83]], [[0, 3, 81]], [[0, 1, 79], [1, 1, 81], [2, 1, 83]], [[0, 1, 84], [1, 1, 83], [2, 1, 79]], [[0, 2, 81], [2, 1, 76]], [[0, 3, 78]]] },
+  horizon: { name: 'Green Horizon', bpm: 84, meter: 4, arp: [0, 1, 2, 3, 4, 3, 2, 1], arpStep: .5, flute: 1, bells: 1, shaker: 1,
+    chords: [[50, 'maj'], [45, 'maj', 49], [47, 'min'], [43, 'maj'], [50, 'maj', 54], [52, 'min'], [43, 'maj'], [45, 'maj'], [43, 'maj'], [45, 'maj'], [54, 'min'], [47, 'min'], [43, 'maj'], [50, 'maj', 54], [52, 'min'], [45, 'sus']],
+    mel: [[[0, 1, 69], [1, 1, 74], [2, 1.5, 78], [3.5, .5, 76]], [[0, 2, 76], [2, 1, 73], [3, 1, 69]], [[0, 1, 71], [1, 1, 74], [2, 1, 78], [3, 1, 81]], [[0, 3, 79], [3, .5, 78], [3.5, .5, 76]],
+      [[0, 1.5, 78], [1.5, .5, 81], [2, 1, 83], [3, 1, 81]], [[0, 1, 79], [1, 1, 78], [2, 2, 76]], [[0, 1, 74], [1, 1, 76], [2, 1, 79], [3, 1, 83]], [[0, 4, 81]],
+      [[0, 1.5, 83], [1.5, .5, 81], [2, 2, 79]], [[0, 1, 81], [1, .5, 79], [1.5, .5, 78], [2, 2, 76]], [[0, 1, 78], [1, 1, 81], [2, 2, 85]], [[0, 3, 83]],
+      [[0, 1, 86], [1, 1, 83], [2, 1, 79], [3, 1, 83]], [[0, 2, 81], [2, 1, 78], [3, 1, 74]], [[0, 1, 76], [1, 1, 79], [2, 1, 83], [3, 1, 81]], [[0, 2, 81], [2, 2, 73]]] },
+  depths: { name: 'Quiet Depths', bpm: 62, meter: 4, arp: [0, 2, 1, 3], arpStep: 1, flute: 0, bells: 2, drone: 1,
+    chords: [[45, 'min'], [45, 'maj', 50], [45, 'min'], [43, 'maj'], [41, 'maj7'], [43, 'maj'], [45, 'min'], [40, 'min'], [45, 'min'], [50, 'maj'], [48, 'maj'], [43, 'maj']],
+    mel: [[[0, 1, 76], [1, 1, 81], [2, 2, 83]], [[1, 1, 78], [2, 2, 76]], [], [[0, 1, 79], [1, 1, 76], [2, 2, 74]], [[0, 2, 76], [2, 2, 72]], [[0, 1, 74], [1, 3, 71]], [], [[0, 2, 71], [2, 2, 67]],
+      [[0, 1, 76], [1, 1, 81], [2, 2, 84]], [[0, 1, 83], [1, 1, 81], [2, 2, 78]], [[0, 2, 79], [2, 2, 76]], [[0, 4, 74]]] }
+};
+/* which theme replaces which old song */
+const MAP = { title: 'lantern', camp: 'lantern', forest: 'horizon', village: 'horizon', frozen: 'horizon', cave: 'depths', castle: 'depths', lair: 'depths' };
+const MUS = window.DS4M = { cache: new Map(), cur: '', src: null, g: null, busy: {}, ms: {} };
+const useNew = () => SAVE.set.ds4Mus !== 'classic';
+
+let IMP = null;
+function impulse(ctx, sec) { const n = Math.floor(ctx.sampleRate * sec); if (!IMP || IMP.length !== n) { IMP = new Float32Array(n); let s = 7; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; IMP[i] = ((s / 2147483647) * 2 - 1) * Math.pow(1 - i / n, 2.6); } }
+  const b = ctx.createBuffer(1, n, ctx.sampleRate); b.getChannelData(0).set(IMP); return b; }
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const inGame = () => typeof G !== 'undefined' && (G.state === 'play' || G.state === 'sync');
+async function render(key) { const T = THEMES[key], sr = 22050, beat = 60 / T.bpm, bar = beat * T.meter, bars = T.chords.length, len = bars * bar, tail = 4, N = Math.round(len * sr), mix = new Float32Array(N), SEG = 2;
+  /* rendered two bars at a time (few notes alive per pass: several times faster than one long pass), each with its own reverb tail, then laid end to end; a tail that runs past the end wraps onto the start, so the loop has no seam */
+  /* never competes with the game: it waits while a level is loading, and during play it works in slices of a few milliseconds between frames */
+  const idle = async () => { while (typeof G !== 'undefined' && (G.state === 'load' || G.state === 'boot')) await nap(250); };
+  const pace = async jobs => { let t = performance.now(); for (const j of jobs) { j(); if (performance.now() - t > (inGame() ? 3 : 8)) { await nap(inGame() ? 14 : 4); await idle(); t = performance.now(); } } };
+  for (let b0 = 0; b0 < bars; b0 += SEG) { await idle(); const J = [], b1 = Math.min(bars, b0 + SEG), segLen = (b1 - b0) * bar, base = b0 * bar;
+    const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil((segLen + tail) * sr), sr);
+    const out = oc.createGain(); out.gain.value = 1; out.connect(oc.destination);
+    const verb = oc.createConvolver(); verb.buffer = impulse(oc, 2.4); const wet = oc.createGain(); wet.gain.value = .42; verb.connect(wet); wet.connect(out);
+    const dry = oc.createGain(); dry.gain.value = .8; dry.connect(out); const bus = oc.createGain(); bus.connect(dry); bus.connect(verb);
+    const env = (g, t, a, hold, r, v) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + a + hold); g.gain.exponentialRampToValueAtTime(.0005, t + a + hold + r); };
+    const osc = (type, f, t, end, det) => { const o = oc.createOscillator(); o.type = type; o.frequency.value = f; if (det) o.detune.value = det; o.start(t); o.stop(end); return o; };
+    const lp = f => { const l = oc.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.Q.value = .5; return l; };
+    const pad = (t, d, notes, v) => { const f = lp(820), g = oc.createGain(); env(g, t, Math.min(1.4, d * .4), d * .55, 1.6, v); f.connect(g); g.connect(bus); for (const m of notes) for (const dt of [-5, 5]) osc('triangle', mtof(m), t, t + d + 2, dt).connect(f); };
+    const hF = lp(2600); hF.connect(bus);
+    const harp = (t, m, v) => { const g = oc.createGain(); env(g, t, .004, .01, 1.5, v); osc('triangle', mtof(m), t, t + 1.7).connect(g); const g2 = oc.createGain(); env(g2, t, .004, .01, .8, v * .35); osc('sine', mtof(m) * 2, t, t + .9).connect(g2); g2.connect(hF); g.connect(hF); };
+    const flute = (t, d, m, v) => { const g = oc.createGain(), f = lp(3200), o = osc('sine', mtof(m), t, t + d + .6), o2 = osc('triangle', mtof(m), t, t + d + .6), g2 = oc.createGain(); g2.gain.value = .25;
+      const lfo = osc('sine', 4.8, t, t + d + .6), lg = oc.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(mtof(m) * .006, t + Math.min(.5, d)); lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      o.connect(f); o2.connect(g2); g2.connect(f); env(g, t, .09, Math.max(.05, d - .2), .35, v); f.connect(g); g.connect(bus); };
+    const bell = (t, m, v) => { const g = oc.createGain(); env(g, t, .003, .01, 2.6, v); osc('sine', mtof(m), t, t + 2.8).connect(g); const g2 = oc.createGain(); env(g2, t, .003, .01, .9, v * .35); osc('sine', mtof(m) * 2.76, t, t + 1).connect(g2); g2.connect(bus); g.connect(bus); };
+    const bass = (t, d, m, v) => { const g = oc.createGain(); env(g, t, .06, d * .7, .6, v); osc('sine', mtof(m), t, t + d + .8).connect(g); g.connect(bus); };
+    const shB = (() => { const n = Math.floor(sr * .06), bf = oc.createBuffer(1, n, sr), d = bf.getChannelData(0); let q = 99; for (let i = 0; i < n; i++) { q = (q * 16807) % 2147483647; d[i] = ((q / 2147483647) * 2 - 1) * (1 - i / n); } return bf; })(), shF = oc.createBiquadFilter(); shF.type = 'highpass'; shF.frequency.value = 5000; shF.connect(dry);
+    const shaker = (t, v) => { const sx = oc.createBufferSource(); sx.buffer = shB; const g = oc.createGain(); g.gain.value = v; sx.connect(g); g.connect(shF); sx.start(t); };
+    for (let i = b0; i < b1; i++) { const t = (i - b0) * bar, [root, q, bassN] = T.chords[i], iv = C3[q], notes = iv.map(x => root + 12 + x);
+      J.push(() => pad(t, bar, notes, .045), () => bass(t, bar * .9, (bassN || root) - 12 + (root - 12 < 36 ? 12 : 0), .11));
+      if (T.drone) J.push(() => { const g = oc.createGain(); env(g, t, 1.2, bar - 1, 1.8, .03); osc('sine', mtof(33), t, t + bar + 2).connect(g); g.connect(bus); });
+      const tones = iv.concat(iv.map(x => x + 12)).map(x => root + 12 + x).sort((a, b) => a - b);
+      T.arp.forEach((k, j) => { const tt = t + j * T.arpStep * beat; if (tt >= t + bar - .01) return; J.push(() => harp(tt, tones[Math.min(tones.length - 1, k)], T.bells === 2 ? .05 : .065)); });
+      for (const [bt, d, m] of (T.mel[i] || [])) { const tt = t + bt * beat; J.push(T.flute ? () => flute(tt, d * beat, m, .085) : () => bell(tt, m, .09)); }
+      if (T.bells === 1 && i % 4 === 3) J.push(() => bell(t + 3.5 * beat, tones[tones.length - 1] + 12, .03));
+      if (T.shaker) for (let j = 0; j < T.meter * 2; j++) J.push(() => shaker(t + j * beat / 2, j % 2 ? .02 : .035)); }
+    await pace(J);
+    const buf = await oc.startRendering(), d = buf.getChannelData(0), off = Math.round(base * sr);
+    for (let i0 = 0; i0 < d.length; i0 += 32768) { for (let i = i0, e = Math.min(d.length, i0 + 32768); i < e; i++) { const v = d[i]; if (v !== 0) mix[(off + i) % N] += v; } await nap(inGame() ? 12 : 0); }
+    await nap(inGame() ? 60 : 30); }
+  await idle(); let pk = 0; for (let i0 = 0; i0 < N; i0 += 65536) { for (let i = i0, e = Math.min(N, i0 + 65536); i < e; i++) { const v = Math.abs(mix[i]); if (v > pk) pk = v; } await nap(0); } const k = pk > 0 ? .85 / pk : 1;
+  const o = AU.ctx.createBuffer(1, N, sr), od = o.getChannelData(0); for (let i0 = 0; i0 < N; i0 += 65536) { for (let i = i0, e = Math.min(N, i0 + 65536); i < e; i++) od[i] = mix[i] * k; await nap(0); }
+  return o; }
+async function get(key) { if (MUS.cache.has(key)) { const b = MUS.cache.get(key); MUS.cache.delete(key); MUS.cache.set(key, b); return b; }
+  if (MUS.busy[key]) return MUS.busy[key];
+  const t0 = performance.now(); MUS.busy[key] = render(key).then(b => { MUS.ms[key] = Math.round(performance.now() - t0); MUS.cache.set(key, b); while (MUS.cache.size > MUS.max) { const k = MUS.cache.keys().next().value; if (k === MUS.cur) { const b2 = MUS.cache.get(k); MUS.cache.delete(k); MUS.cache.set(k, b2); continue; } MUS.cache.delete(k); } delete MUS.busy[key]; return b; }, e => { delete MUS.busy[key]; throw e; });
+  return MUS.busy[key]; }
+function stop(fade) { const s = MUS.src, g = MUS.g; MUS.src = null; MUS.g = null; MUS.cur = ''; if (!s) return; try { const t = AU.ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fade || .8)); s.stop(t + (fade || .8) + .05); } catch (e) { try { s.stop(); } catch (x) {} } }
+async function play(key) { if (MUS.cur === key && MUS.src) return; MUS.want = key; let b; try { b = await get(key); } catch (e) { console.warn('[MUSIC] render failed, classic music used', e); MUS.fail = 1; return; }
+  if (MUS.want !== key || !AU.ctx) return; stop(1.2); const c = AU.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(AU.mg);
+  const t = c.currentTime; g.gain.linearRampToValueAtTime(1, t + 1.6); s.start(t); MUS.src = s; MUS.g = g; MUS.cur = key; }
+MUS.play = play; MUS.stop = stop; MUS.render = get; MUS.THEMES = THEMES;
+function hook(m0) { return function (key) { const th = useNew() && !MUS.fail && key && MAP[key];
+    if (th) { this.want = key; if (!this.ctx) return; if (this.song && this.song.key === key && this.song.ds4) return; clearInterval(this.timer); this.song = { key, ds4: 1 }; play(th); return; }
+    MUS.want = ''; stop(.6); if (this.song && this.song.ds4) this.song = null; return m0.apply(this, arguments); }; }
+AU.music = hook(AU.music); if (window.NET && NET.orig && NET.orig.music) NET.orig.music = hook(NET.orig.music);
+/* mute: the music bus goes silent, the slider keeps its value */
+{ const v0 = AU.vol; AU.vol = function () { const r = v0.apply(this, arguments); try { if (this.mg && SAVE.set.musOff) this.mg.gain.value = 0; } catch (e) {} return r; }; }
+/* render the title theme as soon as sound is allowed, so it starts without a gap */
+/* then, while the player is still in the menus, the themes of the maps are prepared one after another, so starting a level never has to wait for (or stutter from) music */
+MUS.max = navigator.deviceMemory >= 4 ? 3 : 2;   /* each theme is about 4 MB of RAM: phones with little memory keep two */
+async function warm() { if (MUS.warming) return; MUS.warming = 1; try { for (const k of ['lantern', 'horizon', 'depths'].slice(0, MUS.max)) { for (;;) { if (!useNew() || MUS.fail) return; if (typeof G !== 'undefined' && G.state === 'title') break; await nap(1500); }
+      if (!MUS.cache.has(k)) await get(k); await nap(900); } } catch (e) {} finally { MUS.warming = 0; } }
+{ const i0 = AU.init; AU.init = function () { const had = !!this.ctx, r = i0.apply(this, arguments); if (!had && this.ctx && useNew()) setTimeout(warm, 50); return r; }; }
+
+UIX.ds4mute = function () { SAVE.set.musOff = SAVE.set.musOff ? 0 : 1; saveGame(); try { AU.vol(); } catch (e) {} this.rerender ? this.rerender() : this.show(this.cur); };
+UIX.ds4mus = function (x) { SAVE.set.ds4Mus = x === 'classic' ? 'classic' : 'new'; saveGame(); const k = AU.want; try { AU.song = null; clearInterval(AU.timer); stop(.4); } catch (e) {} if (k) AU.music(k); this.rerender ? this.rerender() : this.show(this.cur); };
+const row = () => { const off = !!SAVE.set.musOff, nw = useNew();
+  return `<div class="row ds4mus"><span class="lb">${TR('Music', 'Musik')}</span><button class="seg ${off ? '' : 'on'}" data-a="ds4mute">${off ? TR('Muted: tap to unmute', 'Bisu: ketuk untuk menyalakan') : TR('On', 'Nyala')}</button><button class="seg ${nw ? 'on' : ''}" data-a="ds4mus:new">${TR('New calm music', 'Musik baru (tenang)')}</button><button class="seg ${nw ? '' : 'on'}" data-a="ds4mus:classic">${TR('Classic music', 'Musik lama')}</button></div>`; };
+{ const s0 = UI.S.settings; UI.S.settings = function () { const h = s0.apply(this, arguments); const k = h.indexOf('<label class="sl"'); return k >= 0 ? h.slice(0, k) + row() + h.slice(k) : h + row(); }; }
+{ const p0 = UI.S.pause; UI.S.pause = function () { const h = p0.apply(this, arguments), b = `<button data-a="ds4mute">${SAVE.set.musOff ? TR('Music: off', 'Musik: mati') : TR('Music: on', 'Musik: nyala')}</button>`; const k = h.indexOf('<button data-a="go:settings"'); return k > 0 ? h.slice(0, k) + b + h.slice(k) : h; }; }
+console.log('[MUSIC] calm themes ready');
+})();
+
+/* ---------- z_perf.js ---------- */
+/* =====================================================================
+   DS4 | PERFORMANCE
+   Measured on the real game (Chrome, CPU slowed 6x like a budget phone):
+   drawing, not game logic, is the cost. These changes cut the work where
+   it was spent, without lowering how the game looks:
+   - the tile layer is baked into 256 px chunks once per level (and again
+     only when a tile breaks) instead of ~140 small draws every frame;
+   - the screen is redrawn only when the game advanced: 90/120 Hz phones no
+     longer draw the same picture two times;
+   - a frozen scene (pause, results, story overlay) is redrawn a few times
+     a second instead of 60.
+   ===================================================================== */
+(function () {
+'use strict';
+const P = window.DS4P = { on: true, crop: true, chunks: 0, built: 0 };
+const CH = 16, PX = CH * 16;
+const maxChunks = () => (navigator.deviceMemory && navigator.deviceMemory <= 3) || (SAVE.set.q | 0) === 0 ? 14 : 28;
+function build(L, cx, cy) { const cv = mkCanvas(PX, PX), x = ctx2d(cv), T = L.t, w = L.w, isP = v => v === 2 || v === 7;
+  for (let ty = cy * CH; ty < Math.min(L.h, cy * CH + CH); ty++) for (let tx = cx * CH; tx < Math.min(w, cx * CH + CH); tx++) { const t = T[ty * w + tx]; if (!t || t === 5) continue; const X = (tx - cx * CH) * 16, Y = (ty - cy * CH) * 16;
+    if (t === 1) x.drawImage(L.tiles, L.mask[ty * w + tx] * 16, ((tx * 7 + ty * 3) & 1) * 16, 16, 16, X, Y, 16, 16);
+    else if (isP(t)) { const l = tx > 0 && isP(T[ty * w + tx - 1]), r = tx < w - 1 && isP(T[ty * w + tx + 1]); x.drawImage(L.tiles, (l && r ? 1 : l ? 2 : r ? 0 : 3) * 16, 32, 16, 16, X, Y, 16, 16); if (t === 7) x.drawImage(L.tiles, 64, 32, 16, 16, X, Y, 16, 16); }
+    else if (t === 3) x.drawImage(L.tiles, 64, 32, 16, 16, X, Y, 16, 16); else if (t === 6) x.drawImage(L.tiles, 80, 32, 16, 16, X, Y, 16, 16); else if (t === 4) x.drawImage(L.tiles, 96, 32, 16, 16, X, Y, 16, 16); }
+  P.built++; return cv; }
+P.tiles = function (c, L, tx0, tx1, ty0, ty1, lf) { if (!P.on || !L || !L.tiles || !L.mask) return false;
+  const C = L._tc || (L._tc = { v: -1, m: new Map() }), v = L._v | 0; if (C.v !== v || C.src !== L.tiles) { C.m.clear(); C.v = v; C.src = L.tiles; }
+  for (let cy = Math.floor(ty0 / CH); cy <= Math.floor(ty1 / CH); cy++) for (let cx = Math.floor(tx0 / CH); cx <= Math.floor(tx1 / CH); cx++) { const k = cy * 4096 + cx; let cv = C.m.get(k);
+    if (cv) { C.m.delete(k); C.m.set(k, cv); } else { cv = build(L, cx, cy); C.m.set(k, cv); if (C.m.size > maxChunks()) C.m.delete(C.m.keys().next().value); }
+    c.drawImage(cv, cx * PX, cy * PX); }
+  P.chunks = C.m.size;
+  /* lava / water surface keeps its animation */
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { if (L.t[ty * L.w + tx] !== 5) continue; const top = ty === 0 || L.t[(ty - 1) * L.w + tx] !== 5; c.drawImage(L.tiles, (top ? 7 + ((lf + tx) & 3) : 11) * 16, 32, 16, 16, tx * 16, ty * 16, 16, 16); }
+  return true; };
+const bump = L => { if (L) L._v = (L._v | 0) + 1; };
+{ const cm0 = window.computeMask; window.computeMask = function (L) { bump(L); return cm0.apply(this, arguments); }; }
+{ const bt0 = window.breakTile; window.breakTile = function () { const r = bt0.apply(this, arguments); bump(G.lvl); return r; }; }
+
+/* parallax layers are mostly empty sky at the top: keep only the rows that hold something, so each frame blends far fewer pixels.
+   Done a moment after the level has started, one layer at a time while the phone is idle, so it adds nothing to the loading time. */
+{ const ric = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 4000 }) : f => setTimeout(f, 600);
+  const cropOne = l => { if (!l || l.sway || l.top || !l.cv || l.cv.height !== BGH || l.cv.width !== BGW) return;
+    const d = l.cv.getContext('2d').getImageData(0, 0, BGW, BGH).data; let top = 0; scan: for (; top < BGH; top++) for (let i = top * BGW * 4 + 3, e = i + BGW * 4; i < e; i += 4) if (d[i]) break scan;
+    if (top >= 12 && top < BGH) { const c = mkCanvas(BGW, BGH - top); ctx2d(c).drawImage(l.cv, 0, -top); l.cv = c; l.top = top; P.cropped = (P.cropped | 0) + top * BGW; } };
+  const later = B => { let i = 0; const go = () => { try { if (!P.crop || !B.layers) return; if (G.state === 'load') return void setTimeout(() => ric(go), 600); cropOne(B.layers[i++]); if (i < B.layers.length) setTimeout(() => ric(go), 300); } catch (e) { P.crop = false; } }; setTimeout(() => ric(go), 1400); };
+  const mb0 = window.makeBG; window.makeBG = function () { const B = mb0.apply(this, arguments); if (P.crop && B && B.layers) later(B); return B; }; }
+
+/* the dragon sprite sheets are the heaviest art in the game. The red one is on the title screen and is still baked before it;
+   the silver one (only needed for one boss) is baked once the title is up and the phone is idle, or at the latest when a level starts */
+P.dragon = function () { try { if (!DRG.head) DRG = bakeDragonPal(DPAL.red); if (!DRGS.head) DRGS = bakeDragonPal(DPAL.silver); } catch (e) { console.error('[DS4] dragon art', e); } };
+{ const s0 = window.startLevel; window.startLevel = function () { P.dragon(); return s0.apply(this, arguments); }; }
+(function wait() { if (typeof G === 'undefined' || G.state !== 'title') return void setTimeout(wait, 400); const ric = window.requestIdleCallback || (f => setTimeout(f, 1)); setTimeout(() => ric(P.dragon, { timeout: 3000 }), 1500); })();
+
+/* one picture per game step */
+{ let ticks = 0, drawn = -1, frozen = 0, ld = 0; const t0 = window.tick; window.tick = function () { ticks++; return t0.apply(this, arguments); };
+  const FROZEN = { pause: 1, over: 1, win: 1, cut: 1 };
+  const r0 = window.render; window.render = function () { if (!P.on) return r0.apply(this, arguments);
+    if (ticks === drawn) return;
+    /* while a level is being prepared the backdrop behind the loading card is drawn at a quarter of the rate: the time goes to loading instead */
+    if (G.state === 'load') { if (++ld % 4 !== 1) { drawn = ticks; return; } } else ld = 0;
+    if (G.lvl && FROZEN[G.state]) { if (++frozen % 6 !== 1) { drawn = ticks; return; } } else frozen = 0;
+    drawn = ticks; return r0.apply(this, arguments); }; }
+console.log('[DS4] performance layer ready');
+})();
+
 </script>
 </body>
 </html>
