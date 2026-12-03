@@ -2172,7 +2172,7 @@ class PB{
   outline(c){const w=this.w,h=this.h,d=this.d,add=[];for(let y=Math.max(0,this.y0-1);y<=Math.min(h-1,this.y1+1);y++)for(let x=Math.max(0,this.x0-1);x<=Math.min(w-1,this.x1+1);x++){const i=y*w+x;if(d[i])continue;
       if((x>0&&d[i-1])||(x<w-1&&d[i+1])||(y>0&&d[i-w])||(y<h-1&&d[i+w]))add.push(x,y)}
     for(let i=0;i<add.length;i+=2)this.set(add[i],add[i+1],c)}
-  put(ctx,dx,dy){const im=ctx.createImageData(this.w,this.h);im.data.set(new Uint8ClampedArray(this.d.buffer));ctx.putImageData(im,dx,dy)}
+  put(ctx,dx,dy){ctx.putImageData(new ImageData(new Uint8ClampedArray(this.d.buffer,this.d.byteOffset,this.w*this.h*4),this.w,this.h),dx,dy)}
   toCanvas(){const c=mkCanvas(this.w,this.h);this.put(ctx2d(c),0,0);return c}
 }
 const SCR=new Uint8Array(512*512);
@@ -2591,7 +2591,7 @@ const dith=(x,y,v)=>v*16>BAYER[(y&3)*4+(x&3)];
 /* crescent slash, pose-angle convention (0 down, 90 forward, 180 up) */
 function arcFrames(R,a0,a1,th,cols){const out=[],S=R*2+4;
   for(let f=0;f<4;f++){out.push(pbc(S,S,p=>{const c=S/2,s0=a0+(a1-a0)*f*.24,t=th*(1-f*.2);
-    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-c+.5,dy=y-c+.5,r=Math.hypot(dx,dy);let a=Math.atan2(dx,dy)/DEG;while(a<a0)a+=360;if(a<s0||a>a1)continue;
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-c+.5,dy=y-c+.5,r=Math.hypot(dx,dy);if(r>R||r<R-t-1e-6)continue;let a=Math.atan2(dx,dy)/DEG;while(a<a0)a+=360;if(a<s0||a>a1)continue;
       const u=(a-s0)/(a1-s0),w=t*Math.pow(Math.sin(Math.PI*Math.min(1,u*.9+.1)),.6)*(.35+.65*u);if(r>R||r<R-w)continue;const k=(R-r)/w;
       if(f===3&&!dith(x,y,.5))continue;
       p.set(x,y,k<.3?cols[0]:k<.62?cols[1]:(dith(x,y,.75-f*.15)?cols[2]:0)||cols[2])}}))}
@@ -11809,7 +11809,10 @@ VKM.pounce = function (V, t, p) { const d = V.dir, w = Math.round(30 * V.tm);
 /* ---------- performance options ---------- */
 function applyPerf() { try { setQuality(); } catch (e) {} document.documentElement.classList.toggle('rb-bat', !!SAVE.set.rbBat); }
 { const q0 = window.setQuality; window.setQuality = function () { q0.apply(this, arguments); const fx = OPT('fx'); G.pcap = Math.round(clamp(G.pcap * [.5, 1, 1.3][fx], 40, 900)); G.pq = G.pq * [.65, 1, 1.15][fx]; }; }
-{ const r0 = window.render; let last = 0; window.render = function () { const cap = OPT('fps'); if (cap < 60) { const n = performance.now(); if (n - last < 1000 / cap - 3) return; last = n; } return r0.apply(this, arguments); }; }
+/* PERF5: the cap counts game steps (60 per second) instead of milliseconds, so 30 / 45 FPS are exact on 60, 90, 120 and 144 Hz screens
+   (the millisecond test drew 45 FPS as 30 on a 60 Hz phone and 30 FPS as 24 on a 144 Hz phone) */
+{ const t0 = window.tick; window.tick = function () { RB.steps = (RB.steps | 0) + 1; return t0.apply(this, arguments); }; }
+{ const r0 = window.render; let lastK = -1; window.render = function () { const cap = OPT('fps'); if (cap < 60) { const k = Math.floor((RB.steps | 0) * cap / 60); if (k === lastK) return; lastK = k; } else lastK = -1; return r0.apply(this, arguments); }; }
 RB.applyPerf = applyPerf;
 
 /* ---------- the scene behind every menu ---------- */
@@ -13040,10 +13043,12 @@ const PRESETS = { low: { q: 0, rbFps: 30, rbFx: 0 }, medium: { q: 1, rbFps: 60, 
 const PNAME = { low: ['Low', 'Rendah'], medium: ['Medium', 'Sedang'], high: ['High', 'Tinggi'] };
 RB.PRESETS = PRESETS;
 RB.presetNow = function () { const s = SAVE.set; for (const k in PRESETS) { const P = PRESETS[k]; if ((s.q | 0) === P.q && (s.rbFps || 60) === P.rbFps && (s.rbFx == null ? 1 : s.rbFx) === P.rbFx && !s.rbBat) return k; } return ''; };
-RB.applyPreset = function (k, byUser) { const P = PRESETS[k]; if (!P) return; Object.assign(SAVE.set, P); SAVE.set.rbBat = 0; if (byUser) SAVE.set.rbPresetUser = 1; try { RB.applyPerf(); } catch (e) {} try { saveGame(); } catch (e) {} };
+RB.applyPreset = function (k, byUser) { const P = PRESETS[k]; if (!P) return; Object.assign(SAVE.set, P); SAVE.set.rbBat = 0; if (byUser) { SAVE.set.rbPresetUser = 1; SAVE.set.rbAutoLow = 0; } try { RB.applyPerf(); } catch (e) {} try { saveGame(); } catch (e) {} };
 RB.lowEnd = function () { const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency, touch = !!UI.isTouch || (matchMedia && matchMedia('(pointer:coarse)').matches); return !!((mem && mem <= 3) || (touch && cores && cores <= 4)); };
+/* PERF5: strong devices (8 GB+ and 8+ cores reported) start on High; everything that is not low-end and not strong stays on Medium */
+RB.highEnd = function () { const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency; return !RB.lowEnd() && !!(mem && mem >= 8 && cores && cores >= 8); };
 /* first start on a weak phone: Low, once. A player who picked a preset or changed the old quality switch keeps it. */
-try { if (SAVE.set.rbPresetUser !== 1 && SAVE.set.rbAutoGfx == null) { SAVE.set.rbAutoGfx = 1; if (RB.lowEnd()) RB.applyPreset('low'); } } catch (e) {}
+try { if (SAVE.set.rbPresetUser !== 1 && SAVE.set.rbAutoGfx == null) { SAVE.set.rbAutoGfx = 1; if (RB.lowEnd()) RB.applyPreset('low'); else if (RB.highEnd()) RB.applyPreset('high'); } } catch (e) {}
 UIX.rbpreset = function (k) { RB.applyPreset(k, true); this.rerender(); };
 UIX.rbshowfps = function () { SAVE.set.rbShowFps = SAVE.set.rbShowFps ? 0 : 1; saveGame(); fpsEl(); this.rerender(); };
 
@@ -13186,7 +13191,7 @@ function prices() { const p = GC.cfg.price || {}, eg = num(p.egg == null ? 1 : p
     if (base) g.rc = { gold: Math.max(0, Math.round((base.gold || 0) * fg)), mats: base.mats || {} }; } }
 
 /* ---------- graphics default for players who never picked a preset ---------- */
-function gfxDefault() { const g = GC.cfg.gfx || {}; try { if (g.def && RB.PRESETS[g.def] && SAVE.set.rbPresetUser !== 1) { const k = RB.lowEnd() && g.def !== 'low' ? (g.def === 'high' ? 'medium' : 'low') : g.def; if (RB.presetNow() !== k) RB.applyPreset(k); }
+function gfxDefault() { const g = GC.cfg.gfx || {}; try { if (g.def && RB.PRESETS[g.def] && SAVE.set.rbPresetUser !== 1 && !SAVE.set.rbAutoLow) { const k = RB.lowEnd() && g.def !== 'low' ? (g.def === 'high' ? 'medium' : 'low') : g.def; if (RB.presetNow() !== k) RB.applyPreset(k); }
   if (g.maxFps && (SAVE.set.rbFps || 60) > g.maxFps) { SAVE.set.rbFps = +g.maxFps; RB.applyPerf(); } } catch (e) {} }
 
 /* ---------- closed maps ---------- */
@@ -13564,13 +13569,13 @@ const STR = {
     'bx.ready': 'Ready to play.', 'bx.hello': 'Ready to play. Welcome, {n}.', 'bx.readyoff': 'Ready to play. Progress is saved on this device.', 'bx.needlogin': 'Sign in with Google to keep your progress in your account.',
     'bx.fail': 'The server cannot be reached.', 'bx.offline': 'No internet connection.', 'bx.offacc': 'No internet. The account of {n} reconnects when you are online.', 'bx.datafail': 'Cloud data did not load. Progress on this device is used for now.', 'bx.slow': 'Loading is taking longer than usual.',
     'bx.start': 'START ADVENTURE', 'bx.login': 'SIGN IN WITH GOOGLE', 'bx.guest': 'PLAY WITHOUT ACCOUNT', 'bx.retry': 'TRY AGAIN', 'bx.playoff': 'PLAY OFFLINE', 'bx.reload': 'RELOAD', 'bx.chrome': 'Open in Chrome', 'bx.fs': 'FULLSCREEN',
-    'bx.q.t': 'Performance', 'bx.q.s': 'Visual effects were lowered to keep the game smooth. Change it in Settings.',
+    'bx.q.t': 'Performance', 'bx.q.s': 'Visual effects were lowered to keep the game smooth. Change it in Settings.', 'bx.q.f': 'The game now runs at a steady 30 FPS on this device. Change it in Settings.',
     'bx.tip1': 'Dodge right before a hit lands to slip through it.', 'bx.tip2': 'Hold down to block. A block at the last moment is a parry.', 'bx.tip3': 'Potions heal faster than waiting. Buy them at the forge.', 'bx.tip4': 'Double jump reaches chests hidden above the path.', 'bx.tip5': 'Your progress follows your Google account to any phone.', 'bx.tip6': 'Low on frames? Lower Effects in Settings.' },
   id: { 'bx.world': 'Memuat dunia\u2026', 'bx.server': 'Menghubungkan ke server\u2026', 'bx.account': 'Memeriksa akun\u2026', 'bx.signing': 'Menunggu login Google\u2026', 'bx.loginok': 'Login berhasil.', 'bx.data': 'Memuat data pemain\u2026',
     'bx.ready': 'Siap dimainkan.', 'bx.hello': 'Siap dimainkan. Selamat datang, {n}.', 'bx.readyoff': 'Siap dimainkan. Progres tersimpan di perangkat ini.', 'bx.needlogin': 'Masuk dengan Google agar progres tersimpan di akunmu.',
     'bx.fail': 'Server tidak dapat dihubungi.', 'bx.offline': 'Tidak ada koneksi internet.', 'bx.offacc': 'Tidak ada internet. Akun {n} tersambung lagi saat online.', 'bx.datafail': 'Data cloud belum termuat. Progres di perangkat ini dipakai dulu.', 'bx.slow': 'Pemuatan lebih lama dari biasanya.',
     'bx.start': 'MULAI PETUALANGAN', 'bx.login': 'LOGIN DENGAN GOOGLE', 'bx.guest': 'MAIN TANPA AKUN', 'bx.retry': 'COBA LAGI', 'bx.playoff': 'MAIN OFFLINE', 'bx.reload': 'MUAT ULANG', 'bx.chrome': 'Buka di Chrome', 'bx.fs': 'LAYAR PENUH',
-    'bx.q.t': 'Performa', 'bx.q.s': 'Efek visual diturunkan agar permainan lancar. Bisa diubah di Pengaturan.',
+    'bx.q.t': 'Performa', 'bx.q.s': 'Efek visual diturunkan agar permainan lancar. Bisa diubah di Pengaturan.', 'bx.q.f': 'Game kini berjalan stabil di 30 FPS pada perangkat ini. Bisa diubah di Pengaturan.',
     'bx.tip1': 'Menghindar tepat sebelum serangan kena membuatmu menembusnya.', 'bx.tip2': 'Tahan bawah untuk bertahan. Bertahan di saat terakhir menjadi parry.', 'bx.tip3': 'Ramuan memulihkan lebih cepat daripada menunggu. Beli di tempa.', 'bx.tip4': 'Lompat ganda menjangkau peti yang tersembunyi di atas jalur.', 'bx.tip5': 'Progresmu ikut akun Google ke HP mana pun.', 'bx.tip6': 'Terasa patah-patah? Turunkan Efek di Pengaturan.' }
 };
 for (const l of ['en', 'id']) for (const k in STR[l]) if (LOC[l][k] == null) LOC[l][k] = STR[l][k];
@@ -13593,7 +13598,7 @@ const BX = window.BOOTX = { t0: now(), assets: 0, shown: 0, guest: false, starte
     if (t - this.dataT > 14000) return { p: 100, st: 'bx.datafail', bad: 1, btn: 'start', extra: 'data' };
     return { p: 90, st: 'bx.data' }; },
   paint() { if (this.started) return; const S = this.stage(), t = now();
-    this.shown = S.p < this.shown ? S.p : Math.min(S.p, this.shown + Math.max(1.5, (S.p - this.shown) * .25));
+    this.shown = S.p < this.shown ? S.p : Math.min(S.p, this.shown + (S.btn ? Math.max(6, (S.p - this.shown) * .5) : Math.max(1.5, (S.p - this.shown) * .25)));
     const pc = Math.round(this.shown); q('.bx-bar i').style.setProperty('--p', pc + '%'); q('.bx-bar span').textContent = pc + '%'; q('.bx-bar').setAttribute('aria-valuenow', pc);
     const done = pc >= S.p, key = S.st + '|' + (S.btn || '') + '|' + (S.extra || '') + '|' + (done ? 1 : 0) + '|' + LANG + '|' + (S.arg ? S.arg.n : '');
     if (key !== this.key) { this.key = key; const st = q('.bx-st'); st.textContent = tr(S.st, S.arg); st.className = 'bx-st' + (S.bad ? ' bad' : S.ok ? ' ok' : '');
@@ -13624,12 +13629,19 @@ BX.iv = setInterval(() => { try { BX.paint(); } catch (e) { console.error('[BOOT
   const chg = () => { const fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs || !BX.started || !UI.isTouch || standalone()) { hide(); return; } fab.textContent = t('bx.fs'); fab.classList.add('on'); clearTimeout(tm); tm = setTimeout(hide, 12000); };
   document.addEventListener('fullscreenchange', chg); document.addEventListener('webkitfullscreenchange', chg); }
 
-/* phones that cannot hold the frame rate: lower the effect level one step (at most once per 30 s) */
+/* phones that cannot hold the frame rate: lower one step (at most once per 30 s): quality, then effects, then a steady 30 FPS */
+RB.degrade = function () { const s = SAVE.set; let how = '';
+  if ((s.q | 0) > 0) { s.q--; how = 'q'; }
+  else if (!s.rbBat && (s.rbFx == null ? 1 : s.rbFx) > 0) { s.rbFx = 0; how = 'fx'; }
+  else if (!s.rbBat && (s.rbFps || 60) > 30) { s.rbFps = 30; how = 'fps'; }
+  if (!how) return '';
+  s.rbAutoLow = 1; try { if (RB.applyPerf) RB.applyPerf(); else setQuality(); } catch (e) {} try { saveGame(); } catch (e) {}
+  RB.degraded = (RB.degraded || []).concat(how); return how; };
 { const r0 = window.render; let last = 0, ew = 16.7, bad = 0, lowT = -1e9;
   window.render = function () { const n = now();
     if (!BX.started) { last = 0; return; }                      /* the loading screen covers the canvas: do not draw the menu scene behind it */
-    if (last && G.state === 'play' && !document.hidden) { const d = Math.min(100, n - last); ew += (d - ew) * .05; bad = ew > 27 ? bad + d : Math.max(0, bad - d * 2);
-      if (bad > 4000 && SAVE.set.q > 0 && n - lowT > 30000) { lowT = n; bad = 0; SAVE.set.q--; try { setQuality(); } catch (e) {} UI.toast(t('bx.q.t'), t('bx.q.s')); } } else bad = 0;
+    if (last && G.state === 'play' && !document.hidden) { const d = Math.min(100, n - last); ew += (d - ew) * .05; bad = ew > 23 ? bad + d : Math.max(0, bad - d * 2);
+      if (bad > 4000 && n - lowT > 30000) { lowT = n; bad = 0; const how = RB.degrade ? RB.degrade() : ''; if (how) UI.toast(t('bx.q.t'), t(how === 'fps' ? 'bx.q.f' : 'bx.q.s')); } } else bad = 0;
     last = n; return r0.apply(this, arguments); };
   /* first run on a low-memory phone starts with effects off; the player can raise it in Settings */
   try { SAVE.seen = SAVE.seen || {}; if (!SAVE.seen.devq) { SAVE.seen.devq = 1; if (navigator.deviceMemory && navigator.deviceMemory <= 2 && SAVE.set.q > 0) SAVE.set.q = 0; } } catch (e) {} }
@@ -14779,5 +14791,37 @@ console.log('[DS4] performance layer ready');
 })();
 
 </script>
+<script>
+/* =====================================================================
+   PERF5 — stability fixes on top of the DS4 performance layer
+   - the menu / title scene moves at the same speed at 30, 45 or 60 FPS
+     (it used to advance one step per drawn picture, so the 30 FPS
+     preset and battery saver played it at half speed);
+   - leaderboard pages that were read less than a minute ago are shown
+     again from memory instead of being read from Firestore every time
+     the player switches tabs (a new score clears it).
+   ===================================================================== */
+(function () {
+'use strict';
+if (typeof RB === 'undefined') return;
+/* menu scene: advance by the game steps that really passed */
+{ const d0 = window.drawTitle; let ls = -1;
+  if (typeof d0 === 'function') window.drawTitle = function () { const s = RB.steps | 0;
+    try { if (ls >= 0 && typeof TT !== 'undefined') { const d = s - ls; if (d > 1) TT.t += Math.min(d, 6) - 1; } } catch (e) {}
+    ls = s; return d0.apply(this, arguments); }; }
+/* leaderboard: one minute memory per tab */
+try { if (typeof BOARD !== 'undefined' && BOARD && typeof BOARD.fetch === 'function') {
+  const f0 = BOARD.fetch, C = new Map(), TTL = 60000;
+  const key = () => { const k = BOARD.keys ? BOARD.keys() : {}; return BOARD.per + '|' + (BOARD.per === 'w' ? k.w : BOARD.per === 'm' ? k.m : BOARD.cat) + '|' + BOARD.cat; };
+  BOARD.fetch = async function () { const k = key(), c = C.get(k);
+    if (c && Date.now() - c.t < TTL) { await null; if (key() !== k) return; this.rows = c.rows; this.err = null; try { UI.refreshIf('board'); } catch (e) {} return; }
+    const r = await f0.apply(this, arguments); if (!this.err && this.rows && this.rows.length) C.set(k, { t: Date.now(), rows: this.rows }); return r; };
+  if (typeof BOARD.publish === 'function') { const p0 = BOARD.publish; BOARD.publish = async function () { const r = await p0.apply(this, arguments); C.clear(); return r; }; }
+  RB.boardCache = { size: () => C.size, clear: () => C.clear() };
+} } catch (e) { console.warn('[PERF5] board', e); }
+console.log('[PERF5] ready');
+})();
+</script>
+
 </body>
 </html>
