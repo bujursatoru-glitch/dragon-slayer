@@ -2184,9 +2184,10 @@ const FONTC={};
 function fontCanvas(col){let c=FONTC[col];if(c)return c;const ks=Object.keys(GLY);c=mkCanvas(ks.length*4,5);const x=ctx2d(c);x.fillStyle=col;ks.forEach((k,i)=>{const g=GLY[k];for(let r=0;r<5;r++)for(let b=0;b<3;b++)if(+g[r]&(4>>b))x.fillRect(i*4+b,r,1,1)});c.idx={};ks.forEach((k,i)=>c.idx[k]=i);return FONTC[col]=c}
 function txtW(s,sc=1){return s.length*4*sc-sc}
 /* al: 0 left, 1 center, 2 right */
+/* PERF8: each letter cell holds the letter with its three shadow copies already under it, so a letter is one drawImage instead of four. Same pixels: the cells are 4x6 and never overlap. */
+const GLC={};function glyphAtlas(col,sh){const k=col+'\u0001'+(sh||'');let c=GLC[k];if(c)return c;const f=fontCanvas(col);c=mkCanvas(f.width+1,6);const x=ctx2d(c);if(sh){const d=fontCanvas(sh);x.drawImage(d,1,0);x.drawImage(d,0,1);x.drawImage(d,1,1)}x.drawImage(f,0,0);c.idx=f.idx;return GLC[k]=c}
 function txt(ctx,s,x,y,col='#fff',sc=1,al=0,sh='#000'){s=String(s).toUpperCase().replace(/’/g,"'");const w=txtW(s,sc);x=Math.round(al===1?x-w/2:al===2?x-w:x);y=Math.round(y);
-  const pass=(fc,ox,oy)=>{for(let i=0;i<s.length;i++){const k=fc.idx[s[i]];if(k!==undefined)ctx.drawImage(fc,k*4,0,3,5,x+i*4*sc+ox,y+oy,3*sc,5*sc)}};
-  if(sh){const f=fontCanvas(sh);pass(f,sc,0);pass(f,0,sc);pass(f,sc,sc)}pass(fontCanvas(col),0,0)}
+  const A=glyphAtlas(col,sh),cw=sh?4:3,chh=sh?6:5;for(let i=0;i<s.length;i++){const k=A.idx[s[i]];if(k!==undefined)ctx.drawImage(A,k*4,0,cw,chh,x+i*4*sc,y,cw*sc,chh*sc)}}
 
 /* ===== humanoid puppet rig: poses -> baked sprite-sheet frames ===== */
 const ang=a=>{a*=DEG;return[Math.sin(a),Math.cos(a)]};
@@ -2284,7 +2285,7 @@ function drawSprite(ctx,S,a,t,x,y,face,flash,alpha){const f=animFrame(S,a,t),sx=
   let src=S.cv,ssx=sx,ssy=sy;
   if(flash){let F=FLASH[S.fw+'x'+S.fh];if(!F){F=FLASH[S.fw+'x'+S.fh]=mkCanvas(S.fw,S.fh);F.x=ctx2d(F)}const fx=F.x;fx.globalCompositeOperation='copy';fx.drawImage(S.cv,sx,sy,S.fw,S.fh,0,0,S.fw,S.fh);fx.globalCompositeOperation='source-atop';fx.fillStyle=flash;fx.fillRect(0,0,S.fw,S.fh);src=F;ssx=0;ssy=0}
   if(alpha!==undefined)ctx.globalAlpha=alpha;
-  if(face<0){ctx.save();ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(src,ssx,ssy,S.fw,S.fh,-S.ox,-S.oy,S.fw,S.fh);ctx.restore()}
+  if(face<0){ctx.scale(-1,1);ctx.drawImage(src,ssx,ssy,S.fw,S.fh,-(x+S.ox),y-S.oy,S.fw,S.fh);ctx.scale(-1,1)}
   else ctx.drawImage(src,ssx,ssy,S.fw,S.fh,x-S.ox,y-S.oy,S.fw,S.fh);
   if(alpha!==undefined)ctx.globalAlpha=1}
 
@@ -2759,7 +2760,7 @@ function makeBG(i){i=ART(i);const rng=mulberry(1000+i*77),L=[],lay=(f,fn,yo)=>{c
   const B={sky,layers:L};if(i===2)B.smoke=[40,150,250,330,430];if(i===5)B.pulse=1;atmoBake(B,i);return B}
 function drawBG(ctx,B,cam,VW,VH,lvH,tm){tm=tm||0;for(let x=0;x<VW;x+=BGW)ctx.drawImage(B.sky,x,VH-BGH);if(VH>BGH){ctx.drawImage(B.sky,0,0,8,1,0,0,VW,VH-BGH)}
   B.layers.forEach((l,li)=>{const ox=-Math.floor(cam.x*l.f)%BGW,oy=Math.round(VH-BGH+(lvH-VH-cam.y)*l.f*.5);
-    if(l.sway&&SAVE.set.q>0){{let y0=0,d0=null;for(let y=0;;y+=8){const end=y>=BGH,dx=end?NaN:Math.round(Math.sin(tm*.03+y*.045+li)*l.sway*Math.max(0,1-y/(BGH*.78)));if(d0===null){d0=dx;y0=y;continue}if(dx!==d0){const hh=Math.min(y,BGH)-y0;if(hh>0)for(let x=ox-BGW;x<VW;x+=BGW)ctx.drawImage(l.cv,0,y0,BGW,hh,x+d0,oy+y0,BGW,hh);y0=y;d0=dx}if(end)break}}}
+    if(l.sway&&SAVE.set.q>0){{let y0=0,d0=null;for(let y=0;;y+=8){const end=y>=BGH,dx=end?NaN:Math.round(Math.sin(tm*.03+y*.045+li)*l.sway*Math.max(0,1-y/(BGH*.78)));if(d0===null){d0=dx;y0=y;continue}if(dx!==d0){const hh=Math.min(y,BGH)-y0;if(hh>0){let sy=y0,sh=hh;const t0=l.top0|0;if(sy<t0){sh-=t0-sy;sy=t0}const dy=oy+sy;if(sh>0&&dy<VH&&dy+sh>0)for(let x=ox-BGW;x<VW;x+=BGW){const X=x+d0;if(X+BGW<=0||X>=VW)continue;ctx.drawImage(l.cv,0,sy,BGW,sh,X,dy,BGW,sh)}}y0=y;d0=dx}if(end)break}}}
     else for(let x=ox;x<VW;x+=BGW)ctx.drawImage(l.cv,x,oy+(l.top|0));
     if(l.falls&&SAVE.set.q>0)for(const f of l.falls)for(let x=ox-BGW;x<VW;x+=BGW){const X=x+f.x;if(X>VW||X+f.w<0)continue;ctx.fillStyle='#ffffff';for(let k=0;k<14;k++){const yy=((k*13+tm*1.6+(k%3)*5)%f.h)|0;ctx.fillRect(X+((k*5)%f.w),oy+f.y+yy,1,3)}ctx.fillStyle='#e8f8ff';for(let k=0;k<8;k++){const a=(tm*.12+k*.8);ctx.fillRect(X-4+((k*7+tm*.3)%(f.w+8)|0),oy+f.y+f.h-6+Math.round(Math.sin(a)*2),2,2)}}
     if(li===1&&B.smoke&&SAVE.set.q>0){for(const sx0 of B.smoke)for(let x=ox-BGW;x<VW;x+=BGW)for(let k=0;k<7;k++){const u=((tm*.004+k/7+sx0*.01)%1),px=x+sx0+Math.sin(u*6+sx0)*6+u*18,py=oy+170-u*150,r=3+u*12;if(px<-20||px>VW+20)continue;ctx.globalAlpha=.32*(1-u);ctx.fillStyle=k&1?'#3a2a2e':'#4e3c3e';ctx.beginPath();ctx.arc(px|0,py|0,r,0,TAU);ctx.fill()}ctx.globalAlpha=1}
@@ -3157,7 +3158,7 @@ const ART=i=>STAGES[i]&&STAGES[i].art!=null?STAGES[i].art:i;const MODE=i=>STAGES
 function buildLevel(i){const b=new LB(i);SCRIPT[i](b);return b.done()}
 
 /* ===== game state, physics, particles, projectiles, hazards, pickups ===== */
-const CV=document.getElementById('game'),CX=ctx2d(CV);
+const CV=document.getElementById('game'),CX=(()=>{let x=null;try{x=CV.getContext('2d',{alpha:false})}catch(e){}if(!x)x=CV.getContext('2d');x.imageSmoothingEnabled=false;return x})();
 const G={state:'boot',VW:320,VH:180,cam:{x:0,y:0},time:0,players:[],enemies:[],shots:[],zones:[],parts:[],fx:[],nums:[],picks:[],props:[],chests:[],wx:[],hitStop:0,shake:0,flash:0,dim:0,freeze:0,lock:null,boss:null,combo:{n:0,t:0},stats:{},pcap:220,pq:.8,coop:false,winT:0,overT:0,twin:0,twinT:0,banner:null,hpMul:1,slow:0,god:false,cheat:1};
 const HSHEET={},HKEY={},ESHEET2=ESHEET;
 const SOLID=t=>t===1||t===6;
@@ -3762,7 +3763,7 @@ function updCam(){const al=G.players.filter(p=>p.alive),a=al.length?al:G.players
 function step(){G.time++;G.stats.t++;if(G.hitStop>0){G.hitStop--;updFx();return}
   if(G.shake>0)G.shake*=.86;if(G.flash>0)G.flash--;if(G.twin>0)G.twin--;if(G.twinT>0)G.twinT--;if(G.combo.t>0&&--G.combo.t===0)G.combo.n=0;if(G.combo.pop>0)G.combo.pop--;if(G.go>0)G.go--;
   if(G.dim>0&&!G.players.some(p=>p.st==='ult'))G.dim=0;
-  if(!(G.slowmo&&(G.time&1))){for(const p of G.players)p.update();if(G.freeze>0)G.freeze--;else{for(const e of G.enemies)e.update();updShots();updZones();updTraps()}G.enemies=G.enemies.filter(e=>!e.gone)}
+  if(!(G.slowmo&&(G.time&1))){for(const p of G.players)p.update();if(G.freeze>0)G.freeze--;else{const DZ=window.PERF6&&PERF6.dz;for(const e of G.enemies)if(!(DZ&&DZ(e)))e.update();updShots();updZones();updTraps()}if(G.enemies.some(e=>e.gone))G.enemies=G.enemies.filter(e=>!e.gone)}
   updPicks();updFx();updWeather();arenas();checkpoints();updCam();if(G.banner&&++G.banner.t>(G.banner.kind==='boss'&&ENEMY[G.banner.ek].dragon?230:170))G.banner=null;
   if(G.winT>0){G.winT++;if(G.winT===40){for(const p of G.players)if(p.alive){p.st='victory';p.anim('victory',1)}AU.music(null);AU.sfx('win')}if(G.winT>210)finishLevel()}
   else if(!G.pvp&&G.players.every(p=>!p.alive)){if(++G.overT>110){G.state='over';BOARD.tally(G.stats);UI.show('over')}}}
@@ -3809,10 +3810,10 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
     else if(z.kind==='pillar'||z.kind==='dark'){const cols=z.kind==='dark'?['#6a3ac8','#c58cff','#ffffff']:['#d83a18','#ff8a30','#fff0a0'],k=z.life<6?z.life/6:1;for(let i=0;i<3;i++){const ww=Math.max(1,Math.round(w*(1-i*.3)*k));c.fillStyle=cols[i];c.fillRect(Math.round(z.x-ww/2),z.y-z.h-10,ww,z.h+10)}}
     else{const fh=z.h*.6;for(let i=0;i<w;i+=3){const hh=Math.round(fh*(.4+.6*Math.abs(Math.sin(i*1.7+tm*.3))));c.fillStyle=z.kind==='venom'?(i%2?'#8ae04a':'#3a8a2a'):(i%2?'#ff8a30':'#ffd060');c.fillRect(x+i,z.y-hh,2,hh)}}}
   if(q>0){const sh=(e,big)=>{if(!vis(e.x,60))return;const gy=groundBelow(e.x,e.y-2);if(gy==null||gy-e.y>90)return;const s=big?SPR.shadowL:SPR.shadow;c.globalAlpha=clamp(1-(gy-e.y)/90,.2,1);c.drawImage(s,Math.round(e.x-s.ax),gy-2);c.globalAlpha=1};for(const e of G.enemies)if(e.st!=='dead')sh(e,e.w>20);for(const p of G.players)sh(p)}
-  for(const k of G.picks){const s=k.k==='coin'?SPR.coin[((tm>>3)+(k.x|0))&3]:SPR[k.k];c.drawImage(s,Math.round(k.x-s.ax),Math.round(k.y-s.height+1))}
+  for(const k of G.picks){if(!vis(k.x,24))continue;const s=k.k==='coin'?SPR.coin[((tm>>3)+(k.x|0))&3]:SPR[k.k];c.drawImage(s,Math.round(k.x-s.ax),Math.round(k.y-s.height+1))}
   for(const e of G.enemies)if(vis(e.x,220))e.draw(c);for(const p of G.players)p.draw(c);
   if(G.coop&&G.players.length>1)G.players.forEach((p,i)=>{if(!p.alive)return;const me=NET.on&&i===NET.me,s=NET.on?(me?trc('YOU'):(NET.pname||'P'+(i+1)).slice(0,8)):'P'+(i+1);txt(c,s,p.x,p.y-p.h-15-((tm>>4)&1),p.H.col,1,1)});
-  for(const s of G.shots){const x=Math.round(s.x),y=Math.round(s.y);let sp=null;
+  for(const s of G.shots){if(!vis(s.x,72))continue;const x=Math.round(s.x),y=Math.round(s.y);let sp=null;
     switch(s.kind){case'arrow':sp=SPR.arrow;break;case'fireball':sp=SPR.fireball[(tm>>2)%3];break;case'shard':sp=SPR.shard;break;case'web':sp=SPR.web;break;case'venom':sp=SPR.venom;break;case'bolt':sp=SPR.bolt;break;case'feather':sp=SPR.feather;break;case'rock':sp=SPR.rock;break;case'icicle':sp=SPR.icicle;break;
       case'wave':sp=(SPR.wave[s.set]||SPR.wave.sam)[(tm>>1)&1];break;
       case'shock':c.fillStyle='#d8cdb8';c.fillRect(x-4,y+3,8,3);c.fillStyle='#ffffff';c.fillRect(x-2,y-1,4,4);c.fillRect(x-1,y-4,2,3);break;
@@ -3825,7 +3826,7 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
       case'pillar':{const k=f.t<4?f.t/4:1-(f.t-4)/22,w=Math.max(1,Math.round(14*k)),w2=Math.max(1,Math.round(w*.4));c.fillStyle=f.col;c.fillRect(Math.round(f.x-w/2),f.y-f.h,w,f.h);c.fillStyle='#ffffff';c.fillRect(Math.round(f.x-w2/2),f.y-f.h,w2,f.h)}break;
       case'bolt':{c.fillStyle=f.t&1?'#ffffff':'#ffe27a';let px=f.x0,py=f.y0;for(let i=1;i<=8;i++){const u=i/8,x=f.x0+(f.x1-f.x0)*u+(i<8?rnd(-5,5):0),y=f.y0+(f.y1-f.y0)*u+(i<8?rnd(-5,5):0),st=Math.max(1,Math.max(Math.abs(x-px),Math.abs(y-py))|0);for(let j=0;j<=st;j++)c.fillRect(Math.round(px+(x-px)*j/st),Math.round(py+(y-py)*j/st),1,1);px=x;py=y}}break;
       case'txt':txt(c,trc(f.s),f.x,f.y,f.col,f.sc,1);break}}
-  for(let pass=0;pass<2;pass++){if(pass&&q===2)c.globalCompositeOperation='lighter';for(const p of G.parts){if(!!p.add!==!!pass)continue;c.fillStyle=p.c[Math.min(p.c.length-1,((1-p.l/p.m)*p.c.length)|0)];c.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}}c.globalCompositeOperation='source-over';
+  for(let pass=0;pass<2;pass++){if(pass&&q===2)c.globalCompositeOperation='lighter';const pX0=cx-4,pX1=cx+VW+4,pY0=cy-4,pY1=cy+VH+4;for(const p of G.parts){if(!!p.add!==!!pass||p.x<pX0||p.x>pX1||p.y<pY0||p.y>pY1)continue;c.fillStyle=p.c[Math.min(p.c.length-1,((1-p.l/p.m)*p.c.length)|0)];c.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}}c.globalCompositeOperation='source-over';
   for(const n of G.nums)txt(c,trc(n.v),n.x,n.y,n.col,n.sc,1);
   if(G.lock)for(const bx of[G.lock.x0,G.lock.x1])for(let y=cy-(cy%6);y<cy+VH;y+=6){c.fillStyle=((y+tm)>>2)&1?'#ffe27a':'#ff6a5a';c.fillRect(bx-1+Math.round(Math.sin((y+tm)*.2)),y,2,4)}
   c.restore();drawFog(c,L.bg,L,cx,cy,VW,VH,tm,1);drawFG(c,L.bg,L,cx,cy,VW,VH);
@@ -3852,13 +3853,15 @@ function drawHUD(c){const VW=G.SW,VH=G.SH,tm=G.time,TM=NET.on&&NET.role==='guest
     c.globalAlpha=a*.7;c.fillStyle='#0a0614';c.fillRect(0,y,VW,30);c.globalAlpha=a;c.fillStyle=B.boss?'#c8322b':'#f2b63d';c.fillRect(0,y,VW,1);c.fillRect(0,y+29,VW,1);txt(c,b0,VW/2,y+4,B.boss?'#ff6a5a':'#ffe27a',1,1);txt(c,a0,VW/2,y+13,'#ffffff',txtW(a0,2)>VW-10?1:2,1);c.globalAlpha=1}}
   if(G.go>0&&(tm>>4)&1)txt(c,trc('GO >'),VW-8,VH>>1,'#ffe27a',2,2);
   if(G.state==='sync'||(NET.on&&NET.role==='guest'&&!NET.cur&&G.state==='play')){c.fillStyle='rgba(10,6,20,.7)';c.fillRect(0,(VH>>1)-10,VW,20);txt(c,trc(G.state==='sync'?'WAITING FOR YOUR PARTNER...':'SYNCING WITH HOST...'),VW/2,(VH>>1)-3,'#ffe27a',1,1)}}
-function render(){if(G.lvl&&(G.state==='play'||G.state==='pause'||G.state==='over'||G.state==='win'||G.state==='sync')){drawWorld(WX);CX.imageSmoothingEnabled=G.VW!==G.SW;CX.drawImage(WB,0,0,G.VW,G.VH,0,0,G.SW,G.SH);CX.imageSmoothingEnabled=false;drawScreen(CX);drawHUD(CX)}else drawTitle(CX)}
+function render(){if(G.lvl&&(G.state==='play'||G.state==='pause'||G.state==='over'||G.state==='win'||G.state==='sync')){if(G.VW===G.SW&&G.VH===G.SH){CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over';CX.imageSmoothingEnabled=false;drawWorld(CX);CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over'}else{drawWorld(WX);CX.imageSmoothingEnabled=true;CX.drawImage(WB,0,0,G.VW,G.VH,0,0,G.SW,G.SH)}CX.imageSmoothingEnabled=false;drawScreen(CX);drawHUD(CX)}else drawTitle(CX)}
 let lastT=0,acc=0;
 function tick(){IN.poll();hpWatch();const prev=G.state;
   if(G.state==='play'){if(NET.on&&NET.role==='guest')NET.guestTick();else if(!UI.rotBlock()){NET.emit=NET.on&&NET.role==='host'&&NET.peer;step();NET.emit=false}}
   else if(G.state==='sync'&&++NET.syncT>720){G.state='play';UI.show('hud')}
   if(NET.on&&NET.role==='host')NET.hostTick(prev);IN.tick()}
-function frame(ts){requestAnimationFrame(frame);let dt=ts-lastT;lastT=ts;if(dt>200)dt=16.7;acc+=dt;let n=0;while(acc>=16.6&&n<4){tick();acc-=16.667;n++}if(n===4)acc=0;render()}
+/* PERF6: phone rAF timestamps jitter by 1-2 ms. A 15.4 ms frame used to run no game step and the next one two, so a steady 60 Hz screen still showed hitches.
+   Intervals close to whole 60 Hz frames are snapped to them; 90/120 Hz intervals are left as they are. Weak phones catch up at most 3 steps per frame. */
+function frame(ts){requestAnimationFrame(frame);let dt=ts-lastT;lastT=ts;if(dt>200||dt<0)dt=16.667;const sn=Math.round(dt/16.667);if(sn>=1&&sn<=6&&Math.abs(dt-sn*16.667)<2.5)dt=sn*16.667;acc+=dt;let n=0;const mx=(window.PERF6&&PERF6.maxSteps)||4;while(acc>=16.66&&n<mx){tick();acc-=16.667;n++}if(n>=mx)acc=0;render()}
 async function boot(){loadGame();setLang(SAVE.set.lang||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en'));AU.mv=SAVE.set.mus;AU.sv=SAVE.set.sfx;UI.init();UI.applyStatic();resize();UI.show('load');await sleep(20);bakeFx();UI.loadProg(.3);await sleep(0);DRG=bakeDragonPal(DPAL.red);UI.loadProg(.5);await sleep(0);bakeHero('sam');UI.loadProg(.75);await sleep(0);bakeHero('sya');
   SPR.face={sam:pbc(14,12,p=>{const h=samRig().head;p.bmp(h.bmp,h.pal,0,0)}),sya:pbc(14,12,p=>{const h=syaRig().head;p.bmp(h.bmp,h.pal,0,0)})};UI.loadProg(1);setQuality();G.state='title';UI.show('title');AU.music('title');requestAnimationFrame(frame)}
 
@@ -6679,12 +6682,15 @@ const EXSHEET = {
   names: { senyum: 'smile', tersenyum: 'grin', bahagia: 'happy', senang: 'happy', tertawa: 'laugh', sedih: 'sad', menangis: 'cry', marah: 'angry', tersipu: 'shy', malu: 'shy', terkejut: 'surprised', takut: 'fear', bingung: 'confused', serius: 'serious', mengantuk: 'sleepy', kesakitan: 'hurt', jatuhcinta: 'love', cinta: 'love', kecewa: 'disappointed', percayadiri: 'confident', tenang: 'calm' }
 };
 /* which sheet block a story character uses (AURELIA with wings shares AURELIA's faces; children and dragon forms keep their own art) */
-function exChar(id) { const C = charOf(id); if (!EXSHEET.ok && EXSHEET.load) EXSHEET.load(); if (!EXSHEET.ok || C.paint || (C.look && C.look.child)) return null; return EXSHEET.chars[C.same || id] || null; }
+function exChar(id) { const C = charOf(id); if (!EXSHEET.ok && EXSHEET.load) EXSHEET.load(); if ((!EXSHEET.ok && !EXSHEET.rel) || C.paint || (C.look && C.look.child)) return null; return EXSHEET.chars[C.same || id] || null; }
 function exFrame(id, ex) {
   const X = exChar(id); if (!X) return null;
   const cell = X.use[ex] || X.use.normal, i = Math.max(0, X.cells.indexOf(cell)), key = (charOf(id).same || id) + '|' + i;
   let c = EXSHEET.cache.get(key);
-  if (!c) { c = mkCanvas(X.w, X.h); ctx2d(c).drawImage(EXSHEET.img, (i % EXSHEET.cols) * X.w, X.y + ((i / EXSHEET.cols) | 0) * X.h, X.w, X.h, 0, 0, X.w, X.h); c.xs = 1; c.cell = cell; EXSHEET.cache.set(key, c); }
+  if (c) { EXSHEET.cache.delete(key); EXSHEET.cache.set(key, c); return c; }
+  if (!EXSHEET.img) return null;   /* PERF6: the sheet was unloaded to save memory; exChar has asked for it again */
+  c = mkCanvas(X.w, X.h); ctx2d(c).drawImage(EXSHEET.img, (i % EXSHEET.cols) * X.w, X.y + ((i / EXSHEET.cols) | 0) * X.h, X.w, X.h, 0, 0, X.w, X.h); c.xs = 1; c.cell = cell; EXSHEET.cache.set(key, c);
+  const cap = EXSHEET.cap | 0; if (cap) while (EXSHEET.cache.size > cap) EXSHEET.cache.delete(EXSHEET.cache.keys().next().value);
   return c;
 }
 EXSHEET.load = () => { if (!EXSHEET.src || EXSHEET.busy) return; EXSHEET.busy = 1; const im = new Image(); im.onload = () => { EXSHEET.img = im; EXSHEET.ok = true; PCACHE.clear(); try { if (VN.active) for (const k of ['L', 'R']) VN.draw(k); } catch (e) {} }; im.onerror = () => { EXSHEET.busy = 0; console.warn('[STORY] expression sheet failed to load, using the drawn portraits'); }; im.src = EXSHEET.src; }; setTimeout(() => EXSHEET.load(), 2500);
@@ -7057,7 +7063,8 @@ const VN = {
       const step = now => {
         if (!this.typing) return;
         acc += (now - last) * spd / 1000; last = now;
-        while (acc >= 1 && i < text.length) { const ch = text[i++]; R.tx.textContent = text.slice(0, i); acc -= 1; if (/[.!?]/.test(ch) && text[i] !== '.' && text[i] !== '!' && text[i] !== '?') acc -= spd * .22; else if (ch === ',') acc -= spd * .1; if (C && /[A-Za-z0-9]/.test(ch) && (vc++ % 2 === 0)) SFX.blip(C.voice[0], C.voice[1]); }
+        const i0 = i; while (acc >= 1 && i < text.length) { const ch = text[i++]; acc -= 1; if (/[.!?]/.test(ch) && text[i] !== '.' && text[i] !== '!' && text[i] !== '?') acc -= spd * .22; else if (ch === ',') acc -= spd * .1; if (C && /[A-Za-z0-9]/.test(ch) && (vc++ % 2 === 0)) SFX.blip(C.voice[0], C.voice[1]); }
+        if (i !== i0 && i < text.length) R.tx.textContent = text.slice(0, i);
         if (i >= text.length) { this.typing = false; R.tx.textContent = text; res(); return; }
         requestAnimationFrame(step);
       };
@@ -11818,26 +11825,26 @@ RB.applyPerf = applyPerf;
 
 /* ---------- the scene behind every menu ---------- */
 const TS = { ash: [], t: 0 };
-function titleExtra(c) { if (!TS.perf) { TS.perf = 1; applyPerf(); } const VW = G.SW, VH = G.SH, t = ++TS.t, q = SAVE.set.q, gy = VH - 26, load = G.state === 'load', lite = OPT('fx') === 0;
+function titleExtra(c) { if (!TS.perf) { TS.perf = 1; applyPerf(); } const VW = G.SW, VH = G.SH, t = ++TS.t, q = SAVE.set.q, gy = VH - 26, load = G.state === 'load', lite = OPT('fx') === 0, GK = VW + 'x' + VH; if (TS.gk !== GK) { TS.gk = GK; TS.gc = {}; } const GCa = TS.gc;
   /* a second dragon far away, crossing the sky */
   if (!load && !lite && DRG.head) { const D2 = TS.D2 || (TS.D2 = { dir: 1, jaw: 0, tailA: .1, tailCurl: .02, fly: 1, gy: 9999, flashB: 0, flashH: 0 }), per = 2600, u = (t % per) / per;
     if (u < .62) { D2.x = -80 + u / .62 * (VW + 220); D2.y = VH * .16 + Math.sin(t * .011) * 8 + u * 10; D2.hx = D2.x + 82; D2.hy = D2.y - 12 + Math.sin(t * .02) * 5; D2.wf = (t * .11) % 6; const sv = G.time; G.time = t + 5000; c.save(); c.globalAlpha = .34; c.translate(D2.x, D2.y); c.scale(.42, .42); c.translate(-D2.x, -D2.y); try { drawDragon(c, D2); } catch (e) {} c.restore(); G.time = sv; c.globalAlpha = 1; } }
   /* SAM and SYA on the ridge, watching */
   if (!load && typeof HSHEET !== 'undefined' && HSHEET.sam && HSHEET.sya) { const sc = 2, bx = VW * .47;
     for (const [ch, ox, fl] of [['sya', 30, 1], ['sam', 0, 1]]) { const px = bx + ox, fy = gy + 4; c.save(); c.translate(px, fy); c.scale(sc, sc); c.translate(-px, -fy); try { drawSprite(c, HSHEET[ch], 'idle', t + (ch === 'sya' ? 9 : 0), px, fy, fl); } catch (e) {} c.restore(); }
-    const gl = c.createRadialGradient(bx + 16, gy - 20, 2, bx + 16, gy - 20, 60); gl.addColorStop(0, 'rgba(255,150,70,.16)'); gl.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = gl; c.fillRect(bx - 50, gy - 80, 132, 90); }
+    const gl = GCa.gl || (GCa.gl = (() => { const g = c.createRadialGradient(bx + 16, gy - 20, 2, bx + 16, gy - 20, 60); g.addColorStop(0, 'rgba(255,150,70,.16)'); g.addColorStop(1, 'rgba(255,150,70,0)'); return g; })()); c.fillStyle = gl; c.fillRect(bx - 50, gy - 80, 132, 90); }
   /* three pairs of eyes below the ground */
   if (!load) { const E = [['#ff5a2a', .58, 9, 0], ['#a8ff4a', .66, 14, 1.7], ['#c8b8ff', .74, 8, 3.1]]; for (const [col, fx, dy, ph] of E) { const bl = (t + ph * 97) % 310 < 9, a = .35 + .3 * Math.sin(t * .03 + ph); if (bl) continue; c.globalAlpha = a; c.fillStyle = col; const x = Math.round(VW * fx + Math.sin(t * .008 + ph) * 3), y = gy + dy; c.fillRect(x, y, 2, 1); c.fillRect(x + 5, y, 2, 1); c.globalAlpha = a * .25; c.fillRect(x - 2, y - 1, 11, 3); } c.globalAlpha = 1; }
   if (q > 0 && !lite) { /* fog in three depths */
-    for (let i = 0; i < 3; i++) { const y = VH * (.5 + i * .13), h = 16 + i * 8, off = (t * (.18 + i * .1)) % (VW * 2), g = c.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, 'rgba(120,70,110,0)'); g.addColorStop(.5, `rgba(${110 + i * 24},${64 + i * 10},${100 + i * 12},${.09 + i * .035})`); g.addColorStop(1, 'rgba(120,70,110,0)'); c.fillStyle = g;
+    for (let i = 0; i < 3; i++) { const y = VH * (.5 + i * .13), h = 16 + i * 8, off = (t * (.18 + i * .1)) % (VW * 2), g = GCa['f' + i] || (GCa['f' + i] = (() => { const z = c.createLinearGradient(0, y - h, 0, y + h); z.addColorStop(0, 'rgba(120,70,110,0)'); z.addColorStop(.5, `rgba(${110 + i * 24},${64 + i * 10},${100 + i * 12},${.09 + i * .035})`); z.addColorStop(1, 'rgba(120,70,110,0)'); return z; })()); c.fillStyle = g;
       for (let k = -1; k < 2; k++) { const x = k * VW * 1.1 - off * .5 + VW * .5; c.fillRect(Math.round(x + Math.sin(t * .004 + i) * 20), Math.round(y - h), Math.round(VW * .9), h * 2); } }
     /* ash and embers */
     const n = Math.min(44, Math.round(VW / 9)); while (TS.ash.length < n) TS.ash.push({ x: Math.random() * VW, y: Math.random() * VH, v: .08 + Math.random() * .28, s: Math.random() * 6, e: Math.random() < .3 });
     for (const p of TS.ash) { p.y -= p.e ? p.v * 1.6 : -p.v; p.x += Math.sin(t * .02 + p.s) * .25 - .08; if (p.y < -2) { p.y = VH + 2; p.x = Math.random() * VW; } else if (p.y > VH + 2) { p.y = -2; p.x = Math.random() * VW; } if (p.x < -2) p.x = VW + 2;
       c.globalAlpha = p.e ? .5 + .4 * Math.sin(t * .1 + p.s) : .28; c.fillStyle = p.e ? '#ff9a4a' : '#c8b8d8'; c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); } c.globalAlpha = 1; }
   /* vignette keeps the menu readable */
-  const v = c.createLinearGradient(0, 0, VW, 0); v.addColorStop(0, 'rgba(6,3,12,.78)'); v.addColorStop(.42, 'rgba(6,3,12,.18)'); v.addColorStop(1, 'rgba(6,3,12,.3)'); c.fillStyle = v; c.fillRect(0, 0, VW, VH);
-  const v2 = c.createLinearGradient(0, VH * .7, 0, VH); v2.addColorStop(0, 'rgba(6,3,12,0)'); v2.addColorStop(1, 'rgba(6,3,12,.6)'); c.fillStyle = v2; c.fillRect(0, VH * .7, VW, VH * .3); }
+  const v = GCa.v || (GCa.v = (() => { const z = c.createLinearGradient(0, 0, VW, 0); z.addColorStop(0, 'rgba(6,3,12,.78)'); z.addColorStop(.42, 'rgba(6,3,12,.18)'); z.addColorStop(1, 'rgba(6,3,12,.3)'); return z; })()); c.fillStyle = v; c.fillRect(0, 0, VW, VH);
+  const v2 = GCa.v2 || (GCa.v2 = (() => { const z = c.createLinearGradient(0, VH * .7, 0, VH); z.addColorStop(0, 'rgba(6,3,12,0)'); z.addColorStop(1, 'rgba(6,3,12,.6)'); return z; })()); c.fillStyle = v2; c.fillRect(0, VH * .7, VW, VH * .3); }
 { const dt0 = window.drawTitle; window.drawTitle = function (c) { dt0.apply(this, arguments); try { titleExtra(c); } catch (e) { if (!RB.tErr) { RB.tErr = 1; console.error('[RB] title', e); } c.globalAlpha = 1; } }; }
 
 /* ---------- title ---------- */
@@ -13123,7 +13130,7 @@ html.rb-pfs,html.rb-pfs body{position:fixed;inset:0;width:100%;height:100%;heigh
       c2.drawImage(S.cv, sx, sy, S.fw, S.fh, 0, 0, S.fw, S.fh); c2.globalCompositeOperation = 'source-atop'; c2.fillStyle = flash; c2.fillRect(0, 0, S.fw, S.fh);
       M.set(key, cv); if (M.size > MAXF) M.delete(M.keys().next().value); }
     x = Math.round(x); y = Math.round(y); if (alpha !== undefined) ctx.globalAlpha = alpha;
-    if (face < 0) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(cv, -S.ox, -S.oy); ctx.restore(); }
+    if (face < 0) { ctx.scale(-1, 1); ctx.drawImage(cv, -(x + S.ox), y - S.oy); ctx.scale(-1, 1); }
     else ctx.drawImage(cv, x - S.ox, y - S.oy);
     if (alpha !== undefined) ctx.globalAlpha = 1; }; }
 /* ---------- 97-admin-config.js ---------- */
@@ -14691,14 +14698,27 @@ async function render(key) { const T = THEMES[key], sr = 22050, beat = 60 / T.bp
       if (T.shaker) for (let j = 0; j < T.meter * 2; j++) J.push(() => shaker(t + j * beat / 2, j % 2 ? .02 : .035)); }
     await pace(J);
     const buf = await oc.startRendering(), d = buf.getChannelData(0), off = Math.round(base * sr);
-    for (let i0 = 0; i0 < d.length; i0 += 32768) { for (let i = i0, e = Math.min(d.length, i0 + 32768); i < e; i++) { const v = d[i]; if (v !== 0) mix[(off + i) % N] += v; } await nap(inGame() ? 12 : 0); }
+    for (let i0 = 0; i0 < d.length; i0 += 32768) { const e = Math.min(d.length, i0 + 32768), lim = Math.min(e, N - off); let i = i0; for (; i < lim; i++) mix[off + i] += d[i]; for (; i < e; i++) mix[(off + i) % N] += d[i]; await nap(inGame() ? 12 : 0); }
     await nap(inGame() ? 60 : 30); }
   await idle(); let pk = 0; for (let i0 = 0; i0 < N; i0 += 65536) { for (let i = i0, e = Math.min(N, i0 + 65536); i < e; i++) { const v = Math.abs(mix[i]); if (v > pk) pk = v; } await nap(0); } const k = pk > 0 ? .85 / pk : 1;
   const o = AU.ctx.createBuffer(1, N, sr), od = o.getChannelData(0); for (let i0 = 0; i0 < N; i0 += 65536) { for (let i = i0, e = Math.min(N, i0 + 65536); i < e; i++) od[i] = mix[i] * k; await nap(0); }
   return o; }
+/* PERF6: a rendered theme is stored on the device (IndexedDB, 16-bit, about 2 MB each). Rendering took several seconds of a phone's
+   CPU per theme and ran again in every session, and again in the middle of play whenever a phone with little memory had dropped it. */
+const MSTORE = { p: null,
+  open() { if (this.p) return this.p; this.p = new Promise(res => { try { if (typeof indexedDB === 'undefined') return res(null); const r = indexedDB.open('ds_music', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('t'); } catch (e) {} }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); } catch (e) { res(null); } }); return this.p; },
+  async get(k) { const db = await this.open(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('t', 'readonly').objectStore('t').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }); },
+  async put(k, v, prefix) { const db = await this.open(); if (!db) return; try { const tx = db.transaction('t', 'readwrite'), st = tx.objectStore('t'); st.put(v, k); const q = st.getAllKeys(); q.onsuccess = () => { for (const o of q.result || []) if (typeof o === 'string' && o.startsWith(prefix) && o !== k) st.delete(o); }; } catch (e) {} } };
+const msig = key => { const s = JSON.stringify(THEMES[key]) + '|22050|r1'; let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return key + ':' + (h >>> 0).toString(36); };
+async function fromStore(key) { try { if (!AU.ctx) return null; const r = await MSTORE.get(msig(key)); if (!r || !r.pcm || !r.n || !r.sr) return null; const pcm = new Int16Array(r.pcm), n = r.n; if (pcm.length !== n) return null;
+    const o = AU.ctx.createBuffer(1, n, r.sr), od = o.getChannelData(0), k = 1 / 32767; for (let i0 = 0; i0 < n; i0 += 131072) { for (let i = i0, e = Math.min(n, i0 + 131072); i < e; i++) od[i] = pcm[i] * k; if (inGame()) await nap(0); } MUS.fromDisk = (MUS.fromDisk | 0) + 1; return o; } catch (e) { return null; } }
+async function toStore(key, b) { try { if (typeof indexedDB === 'undefined') return; const d = b.getChannelData(0), n = d.length, pcm = new Int16Array(n);
+    for (let i0 = 0; i0 < n; i0 += 131072) { for (let i = i0, e = Math.min(n, i0 + 131072); i < e; i++) { const v = d[i] * 32767; pcm[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v; } await nap(inGame() ? 16 : 0); }
+    await MSTORE.put(msig(key), { sr: b.sampleRate, n, pcm: pcm.buffer }, key + ':'); } catch (e) {} }
+async function renderOrLoad(key) { const b = await fromStore(key); if (b) return b; const r = await render(key); toStore(key, r); return r; }
 async function get(key) { if (MUS.cache.has(key)) { const b = MUS.cache.get(key); MUS.cache.delete(key); MUS.cache.set(key, b); return b; }
   if (MUS.busy[key]) return MUS.busy[key];
-  const t0 = performance.now(); MUS.busy[key] = render(key).then(b => { MUS.ms[key] = Math.round(performance.now() - t0); MUS.cache.set(key, b); while (MUS.cache.size > MUS.max) { const k = MUS.cache.keys().next().value; if (k === MUS.cur) { const b2 = MUS.cache.get(k); MUS.cache.delete(k); MUS.cache.set(k, b2); continue; } MUS.cache.delete(k); } delete MUS.busy[key]; return b; }, e => { delete MUS.busy[key]; throw e; });
+  const t0 = performance.now(); MUS.busy[key] = renderOrLoad(key).then(b => { MUS.ms[key] = Math.round(performance.now() - t0); MUS.cache.set(key, b); while (MUS.cache.size > MUS.max) { const k = MUS.cache.keys().next().value; if (k === MUS.cur) { const b2 = MUS.cache.get(k); MUS.cache.delete(k); MUS.cache.set(k, b2); continue; } MUS.cache.delete(k); } delete MUS.busy[key]; return b; }, e => { delete MUS.busy[key]; throw e; });
   return MUS.busy[key]; }
 function stop(fade) { const s = MUS.src, g = MUS.g; MUS.src = null; MUS.g = null; MUS.cur = ''; if (!s) return; try { const t = AU.ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fade || .8)); s.stop(t + (fade || .8) + .05); } catch (e) { try { s.stop(); } catch (x) {} } }
 async function play(key) { if (MUS.cur === key && MUS.src) return; MUS.want = key; let b; try { b = await get(key); } catch (e) { console.warn('[MUSIC] render failed, classic music used', e); MUS.fail = 1; return; }
@@ -15912,6 +15932,258 @@ try { XS(); X2.bridge(); X2.syncCnt(); } catch (e) { console.error('[X2] init', 
 setInterval(() => { try { X2.admWatch(); } catch (e) {} }, 8000);
 X2.ready = true;
 console.log('[X2] Grinding & Overhaul loaded:', NNEW + 51, 'maps,', Object.keys(GEAR).filter(k => GEAR[k].x2).length, 'new items,', AIL.length, 'AI levels,', TW.length, 'tower floors');
+})();
+
+</script>
+<script id="ds-perf6-js">
+/* =====================================================================
+   DS-PERF6: ANDROID 3 GB / 4 GB PERFORMANCE LAYER
+   Works together with the existing performance layers (PERF5, DS4P, RB presets, X2 guards).
+   - device tier (RAM, cores, a 20 ms CPU test) picks Low / Medium / High once; "Auto" in Settings
+   - game loop: steady 60 Hz pacing and at most 3 catch-up steps on Low (patched in frame())
+   - monsters that are idle, far off screen and asleep skip their update (patched in step())
+   - sound effects: a voice limit so heavy fights do not choke a weak phone's audio thread
+   - cloud save: during a level the Firestore write waits for the level to end (local save stays instant)
+   - online host: sends fewer snapshots while its own phone cannot hold the frame rate
+   - story faces: the 19 MB expression sheet is unloaded during play on Low (faces already cut stay)
+   - parallax: the empty sky rows of swaying layers are measured once and never drawn
+   ===================================================================== */
+(function () {
+'use strict';
+if (typeof G === 'undefined' || typeof SAVE === 'undefined' || typeof RB === 'undefined') return;
+const TR = (en, id) => (typeof LANG !== 'undefined' && LANG === 'id') ? id : en;
+const P = window.PERF6 = { v: 2, label: 'PERF8', tier: '', bench: 0, info: null, dzN: 0, sfxDrop: 0, cloudHeld: 0, netSkip: 0, netEase: false, exFree: 0 };
+const qn = () => SAVE.set.q | 0;
+const ric = window.requestIdleCallback ? (f, t) => requestIdleCallback(f, { timeout: t || 3000 }) : f => setTimeout(f, 300);
+/* catch-up steps per drawn frame: a phone that falls far behind slows down a little instead of freezing */
+Object.defineProperty(P, 'maxSteps', { get() { return qn() <= 0 ? 3 : 4; } });
+
+/* ---------------------------------------------------------------- 1. device tier */
+/* about 20 ms of mixed math, array and object work; the best of three timed runs after a warm-up run */
+function benchmark() { const a = new Float64Array(2048), o = []; let best = 0, x = 0;
+  for (let r = 0; r < 4; r++) { const t0 = performance.now(); let n = 0;
+    while (performance.now() - t0 < 5) { for (let i = 0; i < 2048; i++) { a[i] = Math.sin(i * .01 + x) * 1.0001 + a[(i * 7) & 2047] * .5; x += a[i] > 0 ? 1 : -1; } for (let k = 0; k < 64; k++) o.push({ k, v: x + k }); if (o.length > 4096) o.length = 0; n++; }
+    const dt = performance.now() - t0; if (r) best = Math.max(best, n / dt); }
+  return best; }
+/* calibration (units per ms, measured against CPU-throttled Chrome): flagship phones score about 10-12, mid-range (Helio G99,
+   Snapdragon 778) about 5-6, Helio G85 / Snapdragon 680 about 3-4, Helio G35 / A22 class about 1.5-2.5 */
+const LOWB = 2.6, MIDB = 3.5, HIGHB = 9;
+P.detect = function () { const mem = navigator.deviceMemory || 0, cores = navigator.hardwareConcurrency || 0;
+  let touch = false; try { touch = !!(typeof UI !== 'undefined' && UI.isTouch) || matchMedia('(pointer:coarse)').matches; } catch (e) {}
+  const b = P.bench || (P.bench = benchmark()); let t;
+  if (mem && mem <= 2) t = 'low';                                     /* 3 GB phones report 2 */
+  else if (mem && mem <= 4) t = b < LOWB ? 'low' : 'medium';          /* 4 GB (and 6 GB) phones report 4 */
+  else if (mem >= 8) t = b >= HIGHB && cores >= 6 ? 'high' : 'medium';
+  else t = b < LOWB ? 'low' : (b >= HIGHB && cores >= 8 && !touch ? 'high' : 'medium');   /* memory not reported (iPhone, Firefox) */
+  if (t === 'medium' && touch && cores && cores <= 4 && b < MIDB) t = 'low';
+  P.tier = t; P.info = { mem, cores, touch, bench: +b.toFixed(1) }; return t; };
+const RANK = { low: 0, medium: 1, high: 2 }, NAME = { low: ['Low', 'Rendah'], medium: ['Medium', 'Sedang'], high: ['High', 'Tinggi'] };
+const curRank = () => { const k = RB.presetNow && RB.presetNow(); return k ? RANK[k] : Math.min(2, qn()); };
+/* once per device: the tier decides the preset, unless the player picked one. A phone that already had to lower its
+   graphics because of a low frame rate is never raised again by this. */
+function firstRun() { const s = SAVE.set; if (s.p6v === 1) { if (s.p6Tier) P.tier = s.p6Tier; return; }
+  const t = P.detect(); s.p6v = 1; s.p6Tier = t;
+  try { if (s.rbPresetUser !== 1 && RB.applyPreset) { if (s.rbAutoLow ? RANK[t] < curRank() : RB.presetNow() !== t) { RB.applyPreset(t); s.p6Auto = 1; } else s.p6Auto = RB.presetNow() === t ? 1 : 0; } } catch (e) {}
+  try { saveGame(true); } catch (e) {}
+  console.log('[PERF6] device', JSON.stringify(P.info), '->', t); }
+(function wait() { if (G.state !== 'title') return void setTimeout(wait, 500); setTimeout(() => ric(firstRun, 2500), 1200); })();
+
+/* Settings: "Auto" next to Low / Medium / High, and what was detected */
+if (typeof UIX !== 'undefined' && UIX.rbpreset) { const r0 = UIX.rbpreset;
+  UIX.rbpreset = function (k) { if (k === 'ultra') { RB.applyPreset('low', true); SAVE.set.p6Ultra = 1; SAVE.set.p6Auto = 0; try { RB.applyPerf(); saveGame(); } catch (e) {} return this.rerender ? this.rerender() : null; }
+    SAVE.set.p6Ultra = 0; if (k === 'auto') { const t = P.detect(); SAVE.set.p6Tier = t; RB.applyPreset(t); SAVE.set.rbPresetUser = 0; SAVE.set.rbAutoLow = 0; SAVE.set.p6Auto = 1; try { saveGame(); } catch (e) {}
+      try { UI.toast(TR('Graphics', 'Grafis'), TR('Auto: ', 'Otomatis: ') + TR(...NAME[t])); } catch (e) {} return this.rerender ? this.rerender() : null; }
+    SAVE.set.p6Auto = 0; return r0.apply(this, arguments); }; }
+if (typeof UI !== 'undefined' && UI.S && UI.S.settings) { const s0 = UI.S.settings;
+  UI.S.settings = function () { let h = s0.apply(this, arguments); try { const i = h.indexOf('<div class="row rbps">'); if (i < 0) return h; const j = h.indexOf('</span>', i); if (j < 0) return h;
+      const on = SAVE.set.p6Auto === 1 && SAVE.set.p6Tier && RB.presetNow() === SAVE.set.p6Tier;
+      h = h.slice(0, j + 7) + `<button class="seg ${on ? 'on' : ''}" data-a="rbpreset:auto">${TR('Auto', 'Otomatis')}</button>` + h.slice(j + 7);
+      const ul = SAVE.set.p6Ultra === 1; if (ul) h = h.replace('<button class="seg on" data-a="rbpreset:low">', '<button class="seg" data-a="rbpreset:low">');
+      const lo = h.indexOf('data-a="rbpreset:low"'); if (lo > 0) { const b0 = h.lastIndexOf('<button', lo); h = h.slice(0, b0) + `<button class="seg ${ul ? 'on' : ''}" data-a="rbpreset:ultra">${TR('Super light', 'Super Ringan')}</button>` + h.slice(b0); }
+      const inf = P.info, tier = SAVE.set.p6Tier; if (tier) { const m = inf && inf.mem ? (inf.mem <= 2 ? '≤3 GB' : inf.mem <= 4 ? '4–6 GB' : '8 GB+') : '?', c = inf && inf.cores ? inf.cores : '?';
+        const k = h.indexOf('<p class="hint rbps-h">'); const line = `<p class="hint rbps-d">${TR('This device', 'Perangkat ini')}: RAM ${m}, ${c} ${TR('cores', 'inti')} → ${TR('recommended', 'disarankan')} <b>${TR(...NAME[tier])}</b></p>`;
+        if (k > 0) h = h.slice(0, k) + line + h.slice(k); }
+      const k2 = h.indexOf('<p class="hint rbps-h">'); if (k2 > 0) h = h.slice(0, k2) + `<p class="hint rbps-v">${TR('Super light: Low plus fewer background layers and effects, for phones that still stutter on Low.', 'Super Ringan: Rendah ditambah lapisan latar dan efek lebih sedikit, untuk HP yang masih patah-patah di Rendah.')} · ${P.label}</p>` + h.slice(k2); } catch (e) {} return h; }; }
+
+/* ---------------------------------------------------------------- 2. sleeping monsters */
+/* An ordinary monster that has never noticed anyone, stands still on the ground, is off screen and is far from every
+   hero cannot wake up this step (the wake-up range is c.aggro or 55% of the view), so its update is skipped. It
+   behaves exactly as before once a hero comes near; bosses, arenas, flyers and anything hit or moving are never put to sleep. */
+let Enemy0 = null; try { Enemy0 = Enemy; } catch (e) {}
+P.dz = function (e) {
+  if (e.act || e.inArena || e.vy || e.fly || !e.onGround || e.constructor !== Enemy0 || e === G.boss) return false;
+  const st = e.st; if (st === 'dead' || st === 'hurt' || st === 'air' || st === 'down' || st === 'stun' || st === 'atk' || st === 'tele' || st === 'block' || st === 'intro') return false;
+  if (e.burn > 0 || e.flash > 0 || e.tele > 0 || e.slow > 0 || e.vx > .05 || e.vx < -.05) return false;
+  const c = e.c; if (!c || c.boss || c.dragon || c.mini) return false;
+  const vw = G.VW, cx = G.cam.x; if (e.x > cx - 96 && e.x < cx + vw + 96) return false;
+  const r = (c.aggro || vw * .55) + 140; for (const p of G.players) if (p.x - e.x < r && e.x - p.x < r) return false;
+  P.dzN++; return true; };
+
+/* ---------------------------------------------------------------- 3. sound effect voices */
+/* every effect sound is one or more oscillators or noise sources. Heavy fights could start dozens at once, which
+   a weak phone's audio thread cannot mix in time (crackle, and the main thread waits on it). Music is never limited. */
+if (typeof AU !== 'undefined' && AU.tone && AU.noise) { const V = []; const cap = () => SAVE.set.p6Ultra ? 8 : [14, 24, 40][Math.min(2, Math.max(0, qn()))];
+  const room = (A, end) => { const c = A.ctx; if (!c) return true; const now = c.currentTime; for (let i = V.length - 1; i >= 0; i--) if (V[i] <= now) { V[i] = V[V.length - 1]; V.pop(); } if (V.length >= cap()) { P.sfxDrop++; return false; } V.push(now + end); return true; };
+  const t0 = AU.tone; AU.tone = function (type, f0, f1, dur, v, dl, dest) { if (dest && dest !== this.sg) return t0.apply(this, arguments); if (!room(this, (dl || 0) + (dur || .2) + .03)) return; return t0.apply(this, arguments); };
+  const n0 = AU.noise; AU.noise = function (dur, v, ft, f0, f1, q, dl, dest) { if (dest && dest !== this.sg) return n0.apply(this, arguments); if (!room(this, (dl || 0) + (dur || .2) + .03)) return; return n0.apply(this, arguments); }; }
+
+/* ---------------------------------------------------------------- 4. cloud save during a level */
+/* saveGame() writes the phone's own copy at once, as before. The whole-save Firestore write it also schedules is held
+   while a level is being played (at most two minutes) and sent when the level ends, the game is paused or the app goes
+   to the background (that last case was already flushed by the cloud code itself). */
+const inLevel = () => !!G.lvl && (G.state === 'play' || G.state === 'sync' || G.state === 'cut');
+try { if (typeof CLOUD !== 'undefined' && CLOUD.queue) { const q0 = CLOUD.queue;
+  CLOUD.queue = function (now) { if (!now && inLevel() && this.user) { if (!P.cloudT) P.cloudT = Date.now(); if (Date.now() - P.cloudT < 120000) { P.cloudHeld++; try { if (!this.busy && this.ready && !this.conflict && this.setSync) this.setSync('pending'); } catch (e) {} return; } }
+    P.cloudT = 0; return q0.apply(this, arguments); };
+  P.cloudGo = () => { if (P.cloudT && !inLevel()) { P.cloudT = 0; try { q0.call(CLOUD); } catch (e) {} } }; } } catch (e) {}
+
+/* ---------------------------------------------------------------- 5. online host under load */
+/* while the host's own phone cannot hold its frame rate, one snapshot in four is skipped (15 -> about 11 per second on the
+   relay). Enemy deltas and effect events are carried into the next snapshot, so nothing is lost; the guest keeps its 200 ms buffer. */
+try { if (typeof NET !== 'undefined' && NET.snap) { const s0 = NET.snap; let k = 0;
+  NET.snap = function () { if (P.netEase && this.mode === 'online' && (++k & 3) === 0) { P.netSkip++; return; } return s0.apply(this, arguments); }; } } catch (e) {}
+
+/* ---------------------------------------------------------------- 6. story faces */
+/* the expression sheet is 1536 x 3072 (about 19 MB once decoded). On Low it is released while a level is played and no
+   story scene is open; faces already cut out stay in a small cache, and the sheet loads again when a scene asks for it. */
+function exTick() { let X = null; try { X = window.STORYX && STORYX.EXSHEET; } catch (e) {} if (!X) return;
+  const q = qn(); X.cap = SAVE.set.p6Ultra ? 4 : q <= 0 ? 6 : q === 1 ? 12 : 0;
+  if (X.cap) while (X.cache && X.cache.size > X.cap) X.cache.delete(X.cache.keys().next().value);
+  const low = q <= 0 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
+  let vn = false; try { vn = !!(STORYX.VN && STORYX.VN.active); } catch (e) {}
+  if (low && X.ok && X.img && G.state === 'play' && !vn) { if (++P.exIdle >= 3) { const im = X.img; X.img = null; X.ok = false; X.rel = true; X.busy = 0; try { im.onload = im.onerror = null; im.src = ''; } catch (e) {} P.exFree++; P.exIdle = 0; } }
+  else P.exIdle = 0; }
+P.exIdle = 0;
+
+/* ---------------------------------------------------------------- 7. swaying parallax layers */
+if (typeof window.makeBG === 'function') { const mb0 = window.makeBG;
+  const measure = B => { try { for (const l of B.layers || []) { if (!l || !l.sway || !l.cv || l.top0 != null) continue; const W = l.cv.width, H = l.cv.height, d = l.cv.getContext('2d').getImageData(0, 0, W, H).data; let top = 0;
+      scan: for (; top < H; top++) for (let i = top * W * 4 + 3, e = i + W * 4; i < e; i += 4) if (d[i]) break scan; l.top0 = top >= H ? 0 : top; } } catch (e) {} };
+  window.makeBG = function () { const B = mb0.apply(this, arguments); if (B && B.layers && B.layers.some(l => l && l.sway)) setTimeout(() => ric(() => measure(B), 3000), 700); return B; }; }
+
+/* ---------------------------------------------------------------- 8. once a second */
+let slow = 0, fine = 0;
+setInterval(() => { try {
+  const cap = RB.OPT ? RB.OPT('fps') : 60, fps = RB.fps | 0;
+  if (G.state === 'play' && fps > 0) { if (fps < cap * .7) { slow++; fine = 0; } else if (fps >= cap * .85) { fine++; slow = 0; } }
+  const host = typeof NET !== 'undefined' && NET.on && NET.role === 'host' && NET.peer;
+  if (!host) P.netEase = false; else if (slow >= 3) P.netEase = true; else if (fine >= 5) P.netEase = false;
+  if (P.cloudGo) P.cloudGo();
+  exTick();
+  P.dzRate = P.dzN; P.dzN = 0;
+} catch (e) {} }, 1000);
+
+
+/* ---------------------------------------------------------------- 9. joystick and touch buttons on their own compositor layers */
+/* the joystick base moves (left/top) and its knob slides (transform) on every touch move. Without their own layers both were
+   repainted every frame together with the button layer above the game. */
+try { const st = document.createElement('style'); st.id = 'p6css';
+  st.textContent = '#joy,#joy i{will-change:transform}#touch{contain:layout style}#p6diag{position:fixed;right:calc(6px + env(safe-area-inset-right,0px));top:calc(22px + env(safe-area-inset-top,0px));z-index:250;font:8px var(--disp);padding:2px 5px;background:rgba(10,8,18,.75);color:#c8c0e0;pointer-events:none;letter-spacing:.04em}';
+  document.head.appendChild(st); } catch (e) {}
+
+/* ---------------------------------------------------------------- 10. frame-rate guard */
+/* replaces the old step-down (one step per 30 s, graphics quality first). A phone that cannot hold its frame rate for three
+   seconds is locked to a steady 30 FPS at once, which removes most stutter without changing how anything looks. Only if
+   30 FPS still does not hold does it lower quality, then effects, then switch on Super light. Each step is saved. */
+try { RB.degrade = () => ''; } catch (e) {}
+const GOV = { bad: 0, t0: 0, last: 0 };
+P.govStep = function () { const s = SAVE.set; let how = '';
+  if (!s.rbBat && (s.rbFps || 60) > 30) { s.rbFps = 30; how = 'fps'; }
+  else if ((s.q | 0) > 0) { s.q = (s.q | 0) - 1; how = 'q'; }
+  else if (!s.rbBat && (s.rbFx == null ? 1 : s.rbFx) > 0) { s.rbFx = 0; how = 'fx'; }
+  else if (!s.p6Ultra) { s.p6Ultra = 1; how = 'ultra'; }
+  if (!how) return ''; s.rbAutoLow = 1; s.p6Auto = 0; try { RB.applyPerf(); } catch (e) {} try { saveGame(); } catch (e) {}
+  const M = { fps: ['Locked to a steady 30 FPS so the game stays smooth.', 'Dikunci 30 FPS stabil supaya game tetap lancar.'], q: ['Graphics quality lowered one step.', 'Kualitas grafis diturunkan satu tingkat.'], fx: ['Extra effects switched off.', 'Efek tambahan dimatikan.'], ultra: ['Super light mode switched on.', 'Mode Super Ringan dinyalakan.'] }[how];
+  try { UI.toast(TR('Smoother play', 'Biar lancar'), TR(...M)); } catch (e) {} P.govLast = how; return how; };
+function govTick() { const now = performance.now();
+  if (G.state !== 'play' || document.hidden) { GOV.bad = 0; GOV.t0 = 0; return; }
+  if (!GOV.t0) { GOV.t0 = now; return; } if (now - GOV.t0 < 4000) return;          /* the first seconds of a level are loading noise */
+  const cap = RB.OPT ? RB.OPT('fps') : 60, fps = RB.fps | 0; if (fps <= 0) return;
+  if (fps < cap * .86) GOV.bad++; else GOV.bad = Math.max(0, GOV.bad - 1);
+  if (GOV.bad >= 3 && now - GOV.last > 8000) { GOV.bad = 0; GOV.last = now; P.govStep(); } }
+
+/* ---------------------------------------------------------------- 11. Super light */
+/* Low, plus: only the farthest and nearest parallax layers (no middle layers, no clouds), at most 24 particles, 8 sound
+   voices, 4 cached story faces, and the menu scene behind the menus at half rate. Gameplay is unchanged. */
+{ const q0 = window.setQuality; window.setQuality = function () { const r = q0.apply(this, arguments); if (SAVE.set.p6Ultra) { G.pcap = Math.min(G.pcap, 24); G.pq = G.pq * .6; } return r; }; }
+if (typeof window.drawBG === 'function') { const d0 = window.drawBG;
+  window.drawBG = function (ctx, B) { if (!SAVE.set.p6Ultra || !B || !B.layers || B.layers.length < 3) return d0.apply(this, arguments);
+    const L = B.layers, cl = B.clouds; B.layers = [L[0], L[L.length - 1]]; B.clouds = null; try { return d0.apply(this, arguments); } finally { B.layers = L; B.clouds = cl; } }; }
+if (typeof window.drawTitle === 'function') { const t0 = window.drawTitle; let k = 0;
+  window.drawTitle = function () { if (SAVE.set.p6Ultra && G.state !== 'load' && (++k & 1)) return; return t0.apply(this, arguments); }; }
+try { setQuality(); } catch (e) {}
+
+/* ---------------------------------------------------------------- 12. what the phone is doing (shown with "Show FPS") */
+/* logic and drawing time per drawn frame. Low numbers with a low FPS mean the phone's graphics chip or the browser is the limit. */
+{ const tk0 = window.tick, rd0 = window.render; let tT = 0, rT = 0;
+  window.tick = function () { const s = performance.now(); try { return tk0.apply(this, arguments); } finally { tT += performance.now() - s; } };
+  window.render = function () { const s = performance.now(); try { return rd0.apply(this, arguments); } finally { rT += performance.now() - s; } };
+  let f0 = 0; P.diag = () => { const f = RB.frames ? RB.frames() : 0, n = Math.max(1, f - f0); f0 = f; const o = { logic: +(tT / n).toFixed(1), draw: +(rT / n).toFixed(1) }; tT = rT = 0; return o; }; }
+function diagTick() { const d = P.diag(); P.last = d; let e = document.getElementById('p6diag');
+  if (!SAVE.set.rbShowFps) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement('div'); e.id = 'p6diag'; document.body.appendChild(e); }
+  const pre = SAVE.set.p6Ultra ? 'ULTRA' : (RB.presetNow && RB.presetNow() || 'custom').toUpperCase();
+  e.textContent = `L ${d.logic}ms · G ${d.draw}ms · ${pre} · ${OPTf()}fps · ${P.label}`; }
+const OPTf = () => RB.OPT ? RB.OPT('fps') : 60;
+setInterval(() => { try { govTick(); diagTick(); } catch (e) {} }, 1000);
+
+/* ---------------------------------------------------------------- 13. gold pickup notes */
+/* every coin picked up rewrote the gold note and forced a page layout (to restart a "bump" animation that another style
+   rule had already switched off). In a fight that is ten or more layouts and repaints of the note per second. While a
+   level is played the coins are now added up and the note is updated at most two or three times per second, without
+   the forced layout. The total shown is the same. */
+if (typeof UI !== 'undefined' && UI.note) { const n0 = UI.note; let pend = 0, tm = 0;
+  const dur = () => (typeof NOTEK !== 'undefined' && NOTEK.gold && NOTEK.gold.dur) || 1300;
+  const flush = () => { tm = 0; const v = pend; pend = 0; if (!v) return;
+    const T = document.getElementById('toasts'), ex = T && T.querySelector('.note.k-gold:not(.out)');
+    if (ex) { ex._v = (ex._v || 0) + v; const b = ex.querySelector('b'), s = t('n.gold', { n: ex._v }); if (b && b.textContent !== s) b.textContent = s; clearTimeout(ex._tm); ex._tm = setTimeout(() => UI.noteOut(ex), dur()); return; }
+    n0.call(UI, 'gold', { t: t('n.gold', { n: v }), v }); };
+  UI.note = function (kind, o) { if (kind === 'gold' && o && typeof o.v === 'number' && (G.state === 'play' || G.state === 'sync')) { pend += o.v; if (!tm) tm = setTimeout(flush, 380); return; } if (kind === 'gold' && pend) flush(); return n0.apply(this, arguments); };
+  P.goldFlush = flush; }
+try { const st = document.createElement('style'); st.id = 'p8css'; st.textContent = '#toasts{contain:layout style}'; document.head.appendChild(st); } catch (e) {}
+
+/* ---------------------------------------------------------------- 14. story scenes */
+/* (a) The scene background was redrawn on every screen refresh, at 60 FPS even on Low. A landscape background pans by a
+       third of a pixel per frame, so most redraws produced the same picture. On Low it is now drawn only when one of its
+       layers or clouds has really moved by a pixel; the starry backgrounds twinkle at 30 FPS. The picture is the same.
+   (b) "filter: sepia(0)" on the full-screen background and on the portraits changes nothing you can see, but makes the
+       phone's graphics chip render them through an extra filter pass on every frame. It is removed while sepia is off.
+   (c) On Low only: the soft glow and drop shadow under the portraits (two blurred copies each, redone every time a mouth
+       moves) are left out. */
+try { const SX = window.STORYX, VN = SX && SX.VN, R = SX && SX.R;
+  if (VN && R && R.bg && typeof VN.drawBG === 'function') { const d0 = VN.drawBG; let key = '', n = 0, lk = '';
+    VN.drawBG = function (tm) { const q = SAVE.set.q | 0, k = this.bgKind;
+      if (q > 0 || k === 'game' || k === 'black') { key = ''; lk = k; return d0.apply(this, arguments); }
+      if ((k === 'stage' || k === 'flash') && this.bgB && this.bgB.layers) { const B = this.bgB, W = R.bg.width, H = R.bg.height, cx = tm * .02, t6 = tm * .06, span = BGW + 170;
+        let s = k + '|' + W + 'x' + H + '|' + (B.__p6 || (B.__p6 = ++P.bgN));
+        for (const l of B.layers) s += '|' + (Math.floor(cx * l.f) % BGW) + ',' + (l.top | 0) + ',' + (l.cv ? l.cv.height : 0);
+        if (B.clouds) for (const c of B.clouds) s += '|' + Math.round((((c.x - cx * c.f + t6 * c.sp) % span) + span) % span);
+        lk = k; if (s === key) { P.vnSkip++; return; } key = s; return d0.apply(this, arguments); }
+      key = ''; if (k === lk && (++n & 1)) { P.vnSkip++; return; } lk = k; return d0.apply(this, arguments); };
+    if (typeof VN.size === 'function') { const z0 = VN.size; VN.size = function () { key = ''; lk = ''; return z0.apply(this, arguments); }; } }
+  /* (d) A portrait was cleared and drawn again every time its mouth or eyes "moved", 10 times a second while someone talks.
+         The large expression-sheet faces have no mouth or blink frames, so it was the same picture each time, and the
+         phone had to upload a 384 x 512 image again and again. A portrait is now redrawn only when its picture changes. */
+  if (VN && R && R.slot && typeof VN.draw === 'function' && typeof SX.frameOf === 'function') { const dr0 = VN.draw;
+    VN.draw = function (k, force) { const sd = this.slots && this.slots[k], sl = R.slot[k], cv = sl && sl.firstChild; if (!sd || force || !cv) return dr0.apply(this, arguments);
+      let f = null; try { f = SX.frameOf(sd.id, sd.ex, sd.bl, sd.mo, sd.sw); } catch (e) {}
+      if (f && cv.__p8f === f && cv.__p8k === k && cv.width === f.width && cv.height === f.height) { P.vnSame++; return; }
+      const r = dr0.apply(this, arguments); cv.__p8f = f; cv.__p8k = k; return r; };
+    if (typeof VN.open === 'function') { const o0 = VN.open; VN.open = function () { for (const k of ['L', 'R']) { const c = R.slot[k] && R.slot[k].firstChild; if (c) c.__p8f = null; } return o0.apply(this, arguments); }; } }
+} catch (e) { console.warn('[PERF8] story', e); }
+P.bgN = 0; P.vnSkip = 0; P.vnSame = 0; P.hidSkip = 0;
+/* (e) While a story scene shows its own background, the game canvas is completely covered, yet the menu scene (with its
+       animated dragon) or the paused level kept being drawn behind it. Nothing is drawn there now until the scene shows
+       the game again ("@bg game") or closes. */
+{ const r0 = window.render, root = document.getElementById('vn');
+  window.render = function () { try { const VN = window.STORYX && STORYX.VN; if (VN && VN.active && root && root.classList.contains('on') && !root.classList.contains('gamebg') && VN.bgKind && VN.bgKind !== 'game') { P.hidSkip++; return; } } catch (e) {} return r0.apply(this, arguments); }; }
+try { const st = document.createElement('style'); st.id = 'p8vn';
+  st.textContent = '#vn:not(.sepia) .vbg{filter:none}#vn:not(.sepia) .vs:not(.dim):not(.morph){filter:none}html.p6q0 #vn .vs canvas{filter:none!important}';
+  document.head.appendChild(st); } catch (e) {}
+{ const q0 = window.setQuality; window.setQuality = function () { const r = q0.apply(this, arguments); try { document.documentElement.classList.toggle('p6q0', (SAVE.set.q | 0) === 0); } catch (e) {} return r; }; try { setQuality(); } catch (e) {} }
+
+P.report = () => ({ tier: P.tier || SAVE.set.p6Tier, info: P.info, preset: RB.presetNow && RB.presetNow(), q: qn(), fps: RB.fps, maxSteps: P.maxSteps, sleepingPerSec: P.dzRate, sfxDropped: P.sfxDrop, cloudHeld: P.cloudHeld, netSkipped: P.netSkip, exFreed: P.exFree, musicFromDisk: window.DS4M && DS4M.fromDisk | 0, ultra: !!SAVE.set.p6Ultra, vnSkipped: P.vnSkip, vnSamePortrait: P.vnSame, hiddenFramesSkipped: P.hidSkip, gov: P.govLast || '', perFrame: P.last });
+console.log('[PERF6] ready', P.label);
 })();
 
 </script>
