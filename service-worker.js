@@ -1,97 +1,78 @@
 /* =====================================================================
-   SAM & SYA: DRAGON SLAYER · service worker
-   Scope: /dragon-slayer/ (the folder this file sits in).
-
-   What it caches
-     core    : the game page, manifest, offline page, icons
-               (the whole game is one index.html)
-     static  : Google Fonts and the Firebase SDK files from www.gstatic.com
-               (versioned URLs that never change)
-   What it never touches
-     Firestore, Firebase Auth, Realtime Database (multiplayer), Cloud
-     Functions, payments, any POST request, any other site. Those go
-     straight to the network as if there were no service worker.
-     Player progress lives in localStorage / IndexedDB / Firestore; the
-     service worker does not read or write any of it.
-
-   Updates: the game page is fetched from the network first, so a new
-   upload reaches players at once; the cached copy is used only offline
-   or when the network is very slow.
+   DRAGON-SLAYER | service worker
+   The game opens without internet:
+   - index.html: network first, so a new version arrives as soon as you are online.
+     With no answer within 3.5 s (no signal, or Wi-Fi without internet) the saved copy opens.
+   - Firebase SDK files (gstatic): cached once, then served from the phone. The URL carries
+     the version, so the copy never goes stale. With the SDK on the phone, a signed-in player
+     stays signed in while offline.
+   - Other files of the game (icons, manifest, locales): served from the phone, refreshed in
+     the background.
+   - Firebase data (Firestore, Realtime Database, sign-in) is never cached: it goes straight
+     to the network, and the game's offline mode handles it when there is none.
    ===================================================================== */
-const VERSION = '2026-11-29a';
-const PREFIX = 'dragon-slayer-';
-const CORE = PREFIX + 'core-' + VERSION;
-const STATIC = PREFIX + 'static-v1';
-const BASE = new URL('./', self.location).pathname;            /* "/dragon-slayer/" on GitHub Pages */
-const PAGE = BASE + 'index.html';
-const OFFLINE = BASE + 'offline.html';
-const CORE_FILES = ['', 'index.html', 'manifest.json', 'offline.html',
-  'ds-icon-192.png', 'ds-icon-512.png', 'ds-icon-maskable-192.png', 'ds-icon-maskable-512.png', 'ds-apple-touch-icon.png'].map(f => BASE + f);
-const STATIC_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-const isFirebaseSdk = u => u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/');
-const NET_TIMEOUT = 7000;
+const VER = 'ds-sw-v9-offline-1';
+const SDK_VER = '10.12.2';
+const BASE = new URL(self.registration.scope);
+const PAGE = new URL('index.html', BASE).href;
+const CORE = ['index.html', 'manifest.json', 'ds-icon-192.png', 'ds-icon-512.png', 'ds-apple-touch-icon.png', 'locales/en.json', 'locales/id.json'];
+const SDK = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-database.js', 'firebase-functions.js']
+  .map(f => 'https://www.gstatic.com/firebasejs/' + SDK_VER + '/' + f);
+const PAGE_WAIT = 3500;
 
-self.addEventListener('install', ev => {
-  ev.waitUntil((async () => {
-    const c = await caches.open(CORE);
-    /* one by one, so a single missing file never blocks the install */
-    await Promise.all(CORE_FILES.map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (r.ok) return c.put(u, r); }).catch(() => {})));
+const keep = (c, url, res) => { if (res && res.ok && res.status === 200) return c.put(url, res.clone()).catch(() => {}); };
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(VER);
+    /* each file on its own: a missing icon must not stop the page from being saved.
+       The default HTTP cache is used, so the page the player just opened is not downloaded twice. */
+    await Promise.all(CORE.map(p => { const u = new URL(p, BASE).href; return fetch(u).then(r => keep(c, u, r)).catch(() => {}); }));
+    await Promise.all(SDK.map(u => fetch(u, { mode: 'cors', credentials: 'omit' }).then(r => keep(c, u, r)).catch(() => {})));
     await self.skipWaiting();
   })());
 });
 
-self.addEventListener('activate', ev => {
-  ev.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CORE && k !== STATIC) await caches.delete(k);   /* also removes the old "dragon-slayer-v3" */
-    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (e) {} }
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    /* only this game's old caches; other sites on the same domain keep theirs */
+    for (const k of await caches.keys()) if (k !== VER && /dragon|slayer|^ds[-_]/i.test(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 
-const okToStore = r => r && r.ok && (r.type === 'basic' || r.type === 'cors') && !(r.headers.get('Cache-Control') || '').includes('no-store');
-
-async function trim(name, max) { const c = await caches.open(name), keys = await c.keys(); for (let i = 0; i < keys.length - max; i++) await c.delete(keys[i]); }
-
-/* the game page: network first, cached copy if offline or slow, offline page as the last resort */
-async function page(ev) {
-  const c = await caches.open(CORE);
-  try {
-    const net = (async () => { const pre = ev.preloadResponse ? await ev.preloadResponse : null; return pre || fetch(ev.request, { cache: 'no-cache' }); })();
-    const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), NET_TIMEOUT));
-    const r = await Promise.race([net, timeout]);
-    if (okToStore(r)) { const copy = r.clone(); ev.waitUntil(c.put(PAGE, copy)); }
-    return r;
-  } catch (e) {
-    return (await c.match(PAGE)) || (await c.match(BASE)) || (await c.match(OFFLINE)) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-  }
+async function page(e) {
+  const req = e.request, c = await caches.open(VER);
+  const u = new URL(req.url), isIndex = u.pathname === BASE.pathname || u.pathname === new URL(PAGE).pathname;
+  const key = isIndex ? PAGE : req.url;
+  const net = fetch(req).then(res => { if (res.ok && /html/.test(res.headers.get('content-type') || '')) keep(c, key, res); return res; });
+  e.waitUntil(net.catch(() => {}));                                  /* a late answer still refreshes the saved copy */
+  const saved = (await c.match(key)) || (await c.match(req, { ignoreSearch: true })) || (isIndex ? null : await c.match(PAGE));
+  if (!saved) return net.catch(() => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:#070405;color:#f3ead7;font:16px sans-serif;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><p>Dragon Slayer needs the internet once to be saved on this phone.<br>Buka sekali saat online supaya game tersimpan di HP ini.</p>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+  return new Promise(done => { let over = false; const end = r => { if (!over) { over = true; clearTimeout(t); done(r); } };
+    const t = setTimeout(() => end(saved), PAGE_WAIT);
+    net.then(r => end(r.ok ? r : saved), () => end(saved)); });
 }
 
-/* files of the game folder: answer from the cache at once, refresh it in the background */
-async function staleWhileRevalidate(ev, name) {
-  const c = await caches.open(name), hit = await c.match(ev.request);
-  const fresh = fetch(ev.request).then(r => { if (okToStore(r)) c.put(ev.request, r.clone()); return r; }).catch(() => null);
-  if (hit) { ev.waitUntil(fresh); return hit; }
-  return (await fresh) || new Response('', { status: 504 });
+async function sdk(req) {
+  const c = await caches.open(VER), hit = await c.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req); keep(c, req.url, res); return res;
 }
 
-/* versioned third-party files (Firebase SDK, font files): cache first */
-async function cacheFirst(ev) {
-  const c = await caches.open(STATIC), hit = await c.match(ev.request); if (hit) return hit;
-  const r = await fetch(ev.request); if (okToStore(r)) { c.put(ev.request, r.clone()); ev.waitUntil(trim(STATIC, 80)); } return r;
+async function file(e) {
+  const req = e.request, c = await caches.open(VER), hit = await c.match(req);
+  const net = fetch(req).then(res => { keep(c, req.url, res); return res; });
+  if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+  return net;
 }
 
-self.addEventListener('fetch', ev => {
-  const req = ev.request; if (req.method !== 'GET') return;
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET' || req.headers.has('range')) return;
   const u = new URL(req.url);
-  if (u.origin === self.location.origin) {
-    if (!u.pathname.startsWith(BASE)) return;                                   /* other projects on the same domain */
-    if (req.mode === 'navigate' || u.pathname === BASE || u.pathname === PAGE) { ev.respondWith(page(ev)); return; }
-    if (u.pathname.endsWith('service-worker.js') || u.pathname.endsWith('/sw.js')) return;
-    ev.respondWith(staleWhileRevalidate(ev, CORE)); return;
-  }
-  if (isFirebaseSdk(u) || u.hostname === 'fonts.gstatic.com') { ev.respondWith(cacheFirst(ev)); return; }
-  if (STATIC_HOSTS.includes(u.hostname)) { ev.respondWith(staleWhileRevalidate(ev, STATIC)); return; }
-  /* everything else (Firestore, Auth, multiplayer, functions, payments): not intercepted */
+  if (u.hostname === 'www.gstatic.com' && u.pathname.indexOf('/firebasejs/') === 0) { e.respondWith(sdk(req)); return; }
+  if (u.origin !== self.location.origin || req.url.indexOf(BASE.href) !== 0) return;      /* connection checks, Firebase data, other sites */
+  if (/service-worker\.js$/.test(u.pathname)) return;
+  if (req.mode === 'navigate') { e.respondWith(page(e)); return; }
+  e.respondWith(file(e));
 });
-
-self.addEventListener('message', ev => { if (ev.data === 'skipWaiting') self.skipWaiting(); });
