@@ -16791,7 +16791,8 @@ html.m7hasx #ui .panel>.bar{padding-right:46px}
 .m7kind{display:inline-block;padding:0 6px;border-radius:2px;font-size:11px;font-weight:700;background:#2a1a12;color:#e9cf9a}.m7kind.major{background:#3a2a10;color:#ffd06a}.m7kind.active{background:#10283a;color:#7ad8ff}.m7kind.mythic{background:#3a0a22;color:#ff7ab0}
 .m7eff{color:#fff3d6}.m7req{font-size:12px;color:#c8b48a}.m7req.bad{color:#ff8a6a}
 .m7br{list-style:none;padding:0;margin:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font-size:11px}.m7br li{display:flex;align-items:center;gap:6px}.m7br li i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c)}.m7br li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}.m7br li b{color:#fff3d6}
-@media (max-width:640px){.m7sk{grid-template-columns:1fr;grid-template-rows:1fr auto}.m7ski{max-height:38vh}.m7tabs{display:none}}
+/* the game is always landscape (real or rotated), so the tree and its info panel stay side by side; stacking them squeezed the tree to a strip on 320-360 px tall screens */
+@media (max-width:640px){.m7sk{grid-template-columns:1fr minmax(160px,36%);gap:6px}.m7ski{font-size:12px;padding:6px 8px}.m7ski h3{font-size:13px}.m7br{grid-template-columns:1fr}.m7tabs{display:none}}
 /* art and cards */
 .m7art{position:relative;display:inline-grid;place-items:center;flex:none}.m7art .im{display:block;background-size:100% 100%;image-rendering:pixelated;position:relative;z-index:1}
 .m7art .im.two{background-size:200% 100%;animation:m7two 1s steps(1) infinite}@keyframes m7two{50%{background-position:100% 0}}
@@ -16895,6 +16896,10 @@ p .m7rar,li .m7rar,td .m7rar,.m7k .m7rar{position:static;display:inline-block;ma
 .m7dia{filter:none;box-shadow:none}
 html.m7low .m7art .au,html.m7low .m7art .sp,html.m7low .m7banart .ray,html.m7low .m7orb i,html.m7low .m7day.cur::before,html.m7low .m7art .im.two,html.m7hid .m7banart .ray,html.m7hid .m7art .sp,html.m7hid .m7art .au{animation:none!important}
 html.m7low .m7banart .ray,html.m7low .m7art .sp{display:none}
+
+.m7tabs2.m7more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+.m7tabs2.m7less{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
+.m7tabs2.m7more.m7less{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
 
 </style>
 <script id="ds-mega7-cat">
@@ -17196,7 +17201,10 @@ const note = (kind, t, s, ic) => { try { UI.note(kind, { t, s, ic: ic || 'info' 
 const sfx = n => { try { AU.sfx(n); } catch (e) {} };
 const ico = (k, c) => { try { return `<img class="${c || 'm7i'}" src="${IC(k)}" alt="">`; } catch (e) { return ''; } };
 const DIA = '<i class="m7dia" aria-hidden="true"></i>';
-const lowGfx = () => { try { return SAVE.set.q === 0 || SAVE.set.p6Tier === 'low' || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } };
+/* asked every frame by the effects: one media query object, the answer kept for a second */
+const RMQ = (() => { try { return matchMedia('(prefers-reduced-motion:reduce)'); } catch (e) { return null; } })();
+let lowV = false, lowT = -1e9;
+const lowGfx = () => { const n = performance.now(); if (n - lowT < 1000) return lowV; lowT = n; try { lowV = SAVE.set.q === 0 || SAVE.set.p6Tier === 'low' || !!(RMQ && RMQ.matches); } catch (e) { lowV = false; } return lowV; };
 /* the adventure hero: Geral only fights in PvP, so menus and previews use SAM or SYA */
 const heroCh = () => { try { return (window.DS4 && DS4.wantGeral && DS4.wantGeral()) ? 'geral' : (SAVE.char === 'sya' ? 'sya' : 'sam'); } catch (e) { return 'sam'; } };
 const inPvp = () => { try { return !!G.pvp || X.inPvpNow(); } catch (e) { return false; } };
@@ -18224,7 +18232,8 @@ function unstick(p) { if (!G.lvl || !p || !p.alive) return false; const hw = Mat
    - gameplay, cutscenes, loading and the control editor are never touched
    ===================================================================== */
 const LIVE = { title: 1, hud: 1, load: 1, edit: 1 };
-const tier = () => { try { const t = window.PERF6 && PERF6.report && PERF6.report().preset; return t || SAVE.set.p6Tier || 'medium'; } catch (e) { return 'medium'; } };
+let tierV = 'medium', tierT = -1e9;
+const tier = () => { const n = performance.now(); if (n - tierT < 1000) return tierV; tierT = n; try { const t = window.PERF6 && PERF6.report && PERF6.report().preset; tierV = t || SAVE.set.p6Tier || 'medium'; } catch (e) { tierV = 'medium'; } return tierV; };
 let pLast = 0, pW = 0, pH = 0; const GCV = document.getElementById('game');
 M7.perf = { skipped: 0, drawn: 0 };
 { const r0 = window.render; window.render = function () {
@@ -18238,6 +18247,133 @@ M7.perf = { skipped: 0, drawn: 0 };
 function lowClass() { try { document.documentElement.classList.toggle('m7low', lowGfx() || tier() === 'low'); } catch (e) {} }
 lowClass(); { const sh0 = UI.show; UI.show = function () { const r = sh0.apply(this, arguments); lowClass(); return r; }; }
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('m7hid', document.hidden));
+
+/* =====================================================================
+   AUDIT FIXES (full system audit, December 2026)
+   1. A page whose screen code throws no longer leaves the menu half-way
+      (title of the new page, content of the old one, Back confused):
+      the error is logged and the player is put back where they were.
+   2. Daily quests and the weekly/monthly leaderboard periods used the
+      phone clock: setting the clock back and forth reset the dailies
+      again and again. They now follow a trusted clock: the web server's
+      own time (HTTP Date of this page) or the game server's time, and it
+      never runs backwards. A phone clock set ahead by mistake is pulled
+      back to at most 36 h ahead as soon as the game is online.
+   3. Store category tabs that do not fit show a fade at the edge and the
+      chosen tab is scrolled into view.
+   ===================================================================== */
+/* ---------- 1. a broken page never breaks the menu ---------- */
+{ const sh0 = UI.show; UI.show = function (n, a) { const pc = this.cur, pa = this.arg;
+    try { return sh0.apply(this, arguments); }
+    catch (e) { if (n === 'hud' || n === 'load') throw e; console.error('[AUDIT] page failed to open:', n, e);
+      const back = pc && pc !== n && this.S[pc] && pc !== 'hud' ? pc : 'title';
+      try { sh0.call(this, back, back === pc ? pa : undefined); } catch (e2) { console.error('[AUDIT] fallback page failed', e2); }
+      try { UI.toast(TR('Page error', 'Halaman galat'), TR('That page could not open. You are back where you were.', 'Halaman itu gagal dibuka. Kamu dikembalikan ke halaman sebelumnya.')); } catch (e3) {}
+      return undefined; } }; }
+
+/* ---------- 2. trusted clock ----------
+   Server time is kept as "server time at sync + time passed since then",
+   and time passed is measured with performance.now(), which a change of the
+   phone's date or time does not touch. The phone clock is only used when the
+   game has never reached a server or the last sync is very old. */
+const TCK = M7.clock = { base: null, pat: 0, src: 'device', key: 'ds_tmax' };
+const tmaxGet = () => Math.max(+(lsGet(TCK.key) || 0), +((SAVE.m7 && SAVE.m7.tmax) || 0));
+let tmaxSaved = 0;
+function tmaxPut(t, force) { if (!force && t - tmaxSaved < 60000) return; tmaxSaved = t; lsSet(TCK.key, t); try { S().tmax = t; } catch (e) {} }
+const FRESH = 12 * 3600e3;
+M7.clock.srv = function () { const p = performance.now();
+  if (M7.now0 && p - M7.nowAt < FRESH) { TCK.src = 'game server'; return M7.now(); }
+  if (TCK.base != null && p - TCK.pat < FRESH) { TCK.src = 'web server'; return TCK.base + (p - TCK.pat); }
+  TCK.src = 'device'; return null; };
+M7.trustedNow = function () { const dev = Date.now(), srv = M7.clock.srv(); let max = tmaxGet(), t;
+  if (srv != null) { const cap = srv + 36 * 3600e3; if (max > cap) { max = cap; tmaxPut(cap, true); } t = Math.max(srv, max); }
+  else t = Math.max(dev, max);
+  if (t > max) tmaxPut(t); return t; };
+/* the page's own HTTP Date header: same origin, no extra service, works on GitHub Pages and Firebase Hosting */
+function clockSync() { if (!navigator.onLine || !/^https?:$/.test(location.protocol)) return; const url = location.pathname + '?m7t=' + Date.now(), p0 = performance.now();
+  fetch(url, { method: 'HEAD', cache: 'no-store' }).then(r => { const d = Date.parse(r.headers.get('date') || ''), p1 = performance.now(); if (!d || r.status >= 500) return;
+      try { const e = performance.getEntriesByName(new URL(url, location.href).href).pop(); if (e && e.transferSize === 0 && e.decodedBodySize === 0 && e.workerStart > 0) return; } catch (e) {}
+      /* the Date header has whole seconds: +500 ms is its expected middle; the request is assumed symmetric */
+      TCK.base = d + 500 + (p1 - p0) / 2; TCK.pat = p1; }).catch(() => {}); }
+clockSync(); setInterval(clockSync, 30 * 60000); addEventListener('online', clockSync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) clockSync(); });
+/* the daily quest key and the leaderboard periods: same formulas as before, on the trusted clock */
+if (typeof DQ !== 'undefined' && DQ.key) DQ.key = function () { const d = new Date(M7.trustedNow()); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); };
+if (typeof BOARD !== 'undefined' && BOARD.keys) BOARD.keys = function () { const d = new Date(M7.trustedNow()), y = d.getUTCFullYear(), j = new Date(Date.UTC(y, 0, 1)), wk = Math.ceil((((d - j) / 864e5) + j.getUTCDay() + 1) / 7);
+  return { w: 'w_' + y + '_' + String(wk).padStart(2, '0'), m: 'm_' + y + '_' + String(d.getUTCMonth() + 1).padStart(2, '0') }; };
+
+/* ---------- 3. store tabs ---------- */
+{ const sh0 = UI.show; UI.show = function (n) { const r = sh0.apply(this, arguments);
+    try { const bar = document.querySelector('#ui .m7tabs2'); if (bar) { const on = bar.querySelector('.seg.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const edge = () => { bar.classList.toggle('m7more', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4); bar.classList.toggle('m7less', bar.scrollLeft > 4); };
+        edge(); bar.addEventListener('scroll', edge, { passive: true }); } } catch (e) {}
+    return r; }; }
+
+/* ---------- 4. PvP vs AI: the AI never started an attack ----------
+   aiStart() built X2.ai without the counters cool / pun / chain / hold.
+   The footsies attack checks "A.cool <= 0", and undefined <= 0 is false,
+   so the AI walked up to a player who did not attack and stood there for
+   the whole round. It only fought back after its first dodge. */
+if (window.X2 && X2.aiStart) { const a0 = X2.aiStart; X2.aiStart = function () { const r = a0.apply(this, arguments); const A = X2.ai;
+    if (A) for (const k of ['cool', 'pun', 'chain', 'hold']) if (typeof A[k] !== 'number' || A[k] !== A[k]) A[k] = 0;
+    return r; }; }
+
+/* ---------- 5. PvP vs AI daily full rewards on the trusted clock ----------
+   X2 counts "5 full rewards per day" under SAVE.x2.ai.day, a key taken
+   from the phone clock inside a closed module. We cannot change that key,
+   so we keep our own key from the trusted clock (ai.tday) and, before the
+   game reads the counter, line ai.day up with the phone's key while the
+   trusted day is the same. Changing the phone date no longer resets the
+   counter; a real new day still does. */
+if (window.X2 && X2.S && X2.aiResult) {
+  const devDay = () => { const d = new Date(); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); };
+  const align = () => { try { const A = X2.S().ai, t = DQ.key(); if (A.tday === t) A.day = devDay(); else if (A.tday) A.day = ''; } catch (e) {} };
+  const mark = () => { try { const A = X2.S().ai, t = DQ.key(); if (A.day === devDay() && A.tday !== t) { A.tday = t; saveGame(); } } catch (e) {} };
+  const r0 = X2.aiResult; X2.aiResult = function () { align(); const r = r0.apply(this, arguments); mark(); return r; };
+  const s0 = UI.S.x2ai; if (s0) UI.S.x2ai = function () { align(); return s0.apply(this, arguments); };
+}
+
+/* ---------- 6. a map only opens the next one when it was reached in order ----------
+   Bug: a co-op guest got the host's map marked "cleared" (and the story
+   progress of the host's stage) even when the guest had never reached that
+   map, so the following map opened while earlier maps were still locked.
+   The reviewer teleport did the same for admin and reviewer accounts.
+   Now a clear of a map the player had not reached in order still pays its
+   gold, EXP and materials (once for the first-clear reward), but it does not
+   count as cleared: the next map stays locked until the earlier maps are done.
+   Progress that players already have is left as it is. */
+{
+  const X = MWU.X, N0 = X2.N0, W0 = X.W0, mg = i => X.mapGet(i) || {};
+  const chainOK = i => { const st = STAGES[i]; if (!st || !st.w) return true; if (mg(i).c) return true;
+    if (X2.isX2 && X2.isX2(i)) return !!mg(i === N0 ? W0 + 49 : i - 1).c;
+    return (st.r | 0) === 0 && (st.m | 0) === 0 ? true : !!mg(i - 1).c; };
+  M7.chainOK = chainOK;
+  const quietUnlockNotes = f => { const n0 = UI.note; UI.note = function (k, o) { try { if (o && (/^flag_/.test(String(o.ic || '')) || (o.ic === 'dragon' && /Domain/.test(String(o.t || ''))))) return; } catch (e) {} return n0.apply(this, arguments); };
+    try { return f(); } finally { UI.note = n0; } };
+  const oc0 = MWU.onClear;
+  MWU.onClear = function (i, guest) { const st = STAGES[i]; if (!st || !st.w) return oc0.apply(this, arguments);
+    const S = X.mapSt(i), args = arguments, self = this;
+    if (chainOK(i)) { if (S.oo) { S.c = 1; delete S.oo; } return oc0.apply(self, args); }   /* reached in order: normal clear (first-clear reward already paid if it was cleared out of order before) */
+    if (S.oo) S.c = 1;                                                                      /* out of order again: repeat reward only */
+    const r = quietUnlockNotes(() => oc0.apply(self, args));
+    S.c = 0; S.oo = 1;
+    try { UI.note('item', { t: TR('Map not unlocked yet', 'Map belum terbuka'), s: TR('Rewards received. Clear the earlier maps to unlock the next one.', 'Hadiah masuk. Selesaikan map sebelumnya untuk membuka map berikutnya.'), ic: 'info' }); } catch (e) {}
+    try { saveGame(); } catch (e) {}
+    return r; };
+
+  /* story progress: only a stage that was already open moves it forward */
+  const storyStage = i => i >= 0 && i < 7 && !MODE(i);
+  const fl0 = window.finishLevel; window.finishLevel = function () { const L = G.lvl, p0 = SAVE.prog | 0; const r = fl0.apply(this, arguments);
+    try { if (L && storyStage(L.i) && L.i + 1 > p0 && SAVE.prog > p0) { SAVE.prog = p0; saveGame(); } } catch (e) {} return r; };
+  const rw0 = NET.reward; NET.reward = function (m) { const p0 = SAVE.prog | 0, i = m && m.r ? +m.r.i : -1; const r = rw0.apply(this, arguments);
+    try { if (storyStage(i) && i + 1 > p0 && SAVE.prog > p0) { SAVE.prog = p0; saveGame(); } } catch (e) {} return r; };
+
+  /* the saga places (Abyss, Crypt, Tomb) keep their own gate on every way in */
+  const SAGA = { rbabyss: 'abyssOpen', rbcrypt: 'cryptOpen', rbtomb: 'tombOpen' };
+  const st0 = UIX.stage; UIX.stage = function (x) { const i = +x, md = MODE(i), fn = SAGA[md];
+    if (fn && RB[fn] && !RB[fn]()) { this.toast(TR('Locked', 'Terkunci'), TR('This place is not open yet.', 'Tempat ini belum terbuka.')); return; }
+    return st0.apply(this, arguments); };
+}
 
 } catch (e) { console.error('[M7] init', e); }
 })();
