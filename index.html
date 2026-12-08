@@ -17160,6 +17160,125 @@ html.m7low .m7banart .ray,html.m7low .m7art .sp{display:none}
     banners: banners, poolOf: poolOf, daily: daily, baseStats: baseStats, bAtk: bAtk, bDef: bDef, bHp: bHp, PETB: PETB, SETS: SETS, wibDay: wibDay, LIMIT: LIMIT };
 });
 
+/* =====================================================================
+   DRAGON-SLAYER | MEGA7 ECONOMY RULES (shared, pure functions)
+   Used by the Cloud Functions to change a wallet. Nothing here touches the
+   network or the clock by itself: the caller passes `now` and `rng`, so the
+   same code is unit-tested and can never be fed a time by the client.
+   ===================================================================== */
+(function (root, factory) {
+  var L = factory();
+  if (typeof module === 'object' && module.exports) module.exports = L; else root.M7LOGIC = L;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var int = function (v) { v = Math.floor(+v || 0); return v > 0 ? v : 0; };
+  var obj = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+
+  /* a wallet with every field present and every number a safe non-negative integer */
+  function norm(w) {
+    w = obj(w); var o = {
+      dia: int(w.dia), shards: int(w.shards), tix: { std: int(obj(w.tix).std), myth: int(obj(w.tix).myth) },
+      inv: {}, bag: {}, pity: { std: int(obj(w.pity).std), myth: int(obj(w.pity).myth) },
+      daily: { n: int(obj(w.daily).n), last: String(obj(w.daily).last || '') }, bought: {}, spent: int(w.spent), topup: int(w.topup), lastOp: int(w.lastOp)
+    };
+    var inv = obj(w.inv), bag = obj(w.bag), b = obj(w.bought), k;
+    for (k in inv) if (inv[k]) o.inv[k] = 1;
+    for (k in bag) o.bag[k] = int(bag[k]);
+    for (k in b) if (b[k]) o.bought[k] = 1;
+    return o;
+  }
+
+  /* one item into the wallet; gear that is already owned becomes Dragon Shards */
+  function grant(w, id, CAT, out, seen) {
+    var it = CAT.items[id]; if (!it) return;
+    if (it.cat === 'item') {
+      var a = int(it.amt) || 1;
+      if (it.kind === 'tix') w.tix.std += a; else if (it.kind === 'mtix') w.tix.myth += a; else w.bag[it.kind] = (w.bag[it.kind] || 0) + a;
+      out.push({ id: id, r: it.r, stack: a }); return;
+    }
+    if (w.inv[id] || (seen && seen[id])) { var s = CAT.SHARD[it.r] || 1; w.shards += s; out.push({ id: id, r: it.r, dup: 1, sh: s }); return; }
+    w.inv[id] = 1; if (seen) seen[id] = 1; out.push({ id: id, r: it.r, isNew: 1 });
+  }
+
+  function pickRarity(B, w, key, rng) {
+    if (key === 'myth') {
+      var p = w.pity.myth; if (p >= B.hardPity) return 4;
+      var r4 = B.odds[4]; if (B.softPity && p >= B.softPity) r4 = Math.min(1, r4 + (p - B.softPity + 1) * B.softStep);
+      var u = rng(); if (u < r4) return 4;
+      var u2 = (u - r4) / (1 - r4); return u2 < B.odds[3] / (B.odds[3] + B.odds[2]) ? 3 : 2;
+    }
+    if (w.pity.std >= B.hardPity) return 3;
+    var x = rng(), acc = 0; for (var r = 0; r < B.odds.length; r++) { acc += B.odds[r]; if (x < acc && B.odds[r] > 0) return r; }
+    return 0;
+  }
+
+  /* gacha: rarities first (with pity and the 10x guarantee), then items, then the wallet */
+  function pull(w, key, n, useTix, rng, CAT) {
+    var B = CAT.banners[key]; if (!B) return { err: 'bad-banner' };
+    n = n === 10 ? 10 : n === 1 ? 1 : 0; if (!n) return { err: 'bad-count' };
+    var cost = { dia: 0, tix: 0 }, tk = key === 'myth' ? 'myth' : 'std';
+    if (useTix && w.tix[tk] >= n) { w.tix[tk] -= n; cost.tix = n; }
+    else { var price = B.cost[n]; if (w.dia < price) return { err: 'not-enough' }; w.dia -= price; cost.dia = price; w.spent += price; }
+    var pools = CAT.poolOf(key), rs = [], top = key === 'myth' ? 4 : 3;
+    for (var i = 0; i < n; i++) {
+      if (key === 'myth') w.pity.myth++; else w.pity.std++;
+      var r = pickRarity(B, w, key, rng);
+      if (r >= top) { if (key === 'myth') w.pity.myth = 0; else w.pity.std = 0; }
+      rs.push(r);
+    }
+    if (n === 10) { var best = Math.max.apply(null, rs); if (best < B.tenMin) { for (var j = rs.length - 1; j >= 0; j--) if (rs[j] < B.tenMin) { rs[j] = B.tenMin; break; } } }
+    var out = [], seen = {};
+    for (var q = 0; q < rs.length; q++) { var pool = pools[rs[q]]; if (!pool.length) continue; var id = pool[Math.floor(rng() * pool.length) % pool.length]; grant(w, id, CAT, out, seen); }
+    return { results: out, cost: cost };
+  }
+
+  function buy(w, sku, cur, now, CAT) {
+    var it = CAT.items[sku]; if (!it) return { err: 'not-for-sale' };
+    if (it.r === 4) return { err: 'not-for-sale' };                        /* Mythic is never sold */
+    var out = [];
+    if (cur === 'shard') {
+      var e = null; for (var i = 0; i < CAT.shards.length; i++) if (CAT.shards[i].id === sku) e = CAT.shards[i];
+      if (!e) return { err: 'not-for-sale' }; if (it.cat !== 'item' && w.inv[sku]) return { err: 'owned' };
+      if (w.shards < e.shard) return { err: 'not-enough' }; w.shards -= e.shard; grant(w, sku, CAT, out); return { results: out, cost: { shard: e.shard } };
+    }
+    var s = null; for (var j = 0; j < CAT.shop.length; j++) if (CAT.shop[j].id === sku) s = CAT.shop[j];
+    if (!s) return { err: 'not-for-sale' };
+    if (s.until && now > Date.parse(s.until)) return { err: 'ended' };
+    if (w.inv[sku]) return { err: 'owned' };
+    if (w.dia < s.dia) return { err: 'not-enough' };
+    w.dia -= s.dia; w.spent += s.dia; grant(w, sku, CAT, out); return { results: out, cost: { dia: s.dia } };
+  }
+
+  /* Claim Bay 7: the day comes from the server clock (WIB), never from the phone */
+  function daily(w, now, CAT) {
+    var today = CAT.wibDay(now); if (w.daily.last === today) return { err: 'already' };
+    var idx = w.daily.n % 7, R = CAT.daily[idx], out = [];
+    if (R.dia) { w.dia += R.dia; out.push({ dia: R.dia }); }
+    for (var i = 0; i < R.items.length; i++) grant(w, R.items[i], CAT, out);
+    w.daily.n += 1; w.daily.last = today; return { day: idx + 1, results: out };
+  }
+
+  function findSku(kind, sku, CAT) { var L = kind === 'bundle' ? CAT.bundles : CAT.packs; for (var i = 0; i < L.length; i++) if (L[i].id === sku) return L[i]; return null; }
+  /* can this account start a payment for this sku right now? */
+  function canOrder(w, kind, sku, now, CAT) {
+    var s = findSku(kind, sku, CAT); if (!s) return { err: 'not-for-sale' };
+    if (kind === 'bundle') { if (w.bought[sku]) return { err: 'owned' }; if (s.until && now > Date.parse(s.until)) return { err: 'ended' }; }
+    return { sku: s };
+  }
+  /* a verified payment: diamonds (and bundle items) into the wallet, exactly once (the caller locks the order) */
+  function pay(w, kind, sku, CAT) {
+    var s = findSku(kind, sku, CAT); if (!s) return { err: 'not-for-sale' }; var out = [];
+    if (kind === 'bundle') { w.dia += int(s.dia); out.push({ dia: s.dia }); for (var i = 0; i < s.items.length; i++) grant(w, s.items[i], CAT, out); w.bought[sku] = 1; }
+    else { var d = int(s.dia) + int(s.bonus); w.dia += d; out.push({ dia: d }); }
+    w.topup += int(s.rp); return { results: out };
+  }
+
+  /* what the player may read about their own wallet */
+  function pub(w) { return { dia: w.dia, shards: w.shards, tix: w.tix, inv: w.inv, bag: w.bag, pity: w.pity, daily: w.daily, bought: w.bought }; }
+
+  return { norm: norm, grant: grant, pull: pull, buy: buy, daily: daily, canOrder: canOrder, pay: pay, findSku: findSku, pub: pub };
+});
+
 </script>
 <script id="ds-mega7-js">
 /* =====================================================================
@@ -18357,6 +18476,130 @@ if (window.X2 && X2.S && X2.aiResult) {
   const st0 = UIX.stage; UIX.stage = function (x) { const i = +x, md = MODE(i), fn = SAGA[md];
     if (fn && RB[fn] && !RB[fn]()) { this.toast(TR('Locked', 'Terkunci'), TR('This place is not open yet.', 'Tempat ini belum terbuka.')); return; }
     return st0.apply(this, arguments); };
+}
+
+/* =====================================================================
+   FREE MODE: diamonds, gacha, Dragon Store and Claim Bay 7 without Cloud
+   Functions, so the game runs on Firebase's free plan (Spark).
+   - The wallet lives in the save (SAVE.m7f): on the phone and in the
+     account's cloud save, like gold and level.
+   - Same economy rules as before (M7LOGIC: prices, odds, pity, shards).
+   - Claim Bay 7 counts days on the trusted clock (web server time).
+   - QRIS top up is checked by hand: the order is written to Firestore
+     (m7_orders), the player pays the static QRIS and presses "I have paid",
+     the admin checks the merchant app and approves in the admin page.
+     The player's game then adds the diamonds once: the Firestore rules let
+     the owner flip "got" from false to true a single time.
+   Trade-off, stated plainly: like gold, diamonds earned in game are kept on
+   the phone, so a player who edits the save could cheat them. Real money is
+   never at risk: no top up gives anything before an admin approves it.
+   M7.SERVER = true switches back to Cloud Functions if they are deployed.
+   ===================================================================== */
+{
+  const CAT = window.M7CAT, L = window.M7LOGIC, TTL = 30 * 60000;
+  M7.FREE = true; M7.srvOk = true;
+  const fm = () => CLOUD.m, fdb = () => CLOUD.db, oref = id => fm().doc(fdb(), 'm7_orders', id);
+  const F = () => { let f = SAVE.m7f; if (!f || typeof f !== 'object' || Array.isArray(f)) f = SAVE.m7f = {};
+    f.w = L.norm(f.w); if (!Array.isArray(f.g)) f.g = []; if (!Array.isArray(f.t)) f.t = [];
+    if (!f.ops || typeof f.ops !== 'object') f.ops = {}; if (!f.got || typeof f.got !== 'object') f.got = {}; return f; };
+  const nowT = () => { try { return M7.trustedNow ? M7.trustedNow() : Date.now(); } catch (e) { return Date.now(); } };
+  const rng = () => { try { const a = new Uint32Array(2); crypto.getRandomValues(a); return (a[0] * 2097152 + (a[1] >>> 11)) / 9007199254740992; } catch (e) { return Math.random(); } };
+  const fail = (code, msg) => { throw { code: 'functions/' + code, message: msg || code }; };
+  const uidOf = () => { if (!CLOUD.user) throw { code: 'login' }; return CLOUD.user.uid; };
+  const online = () => { if (!CLOUD.db || !CLOUD.m) throw { code: 'login' }; if (!navigator.onLine) throw { code: 'offline' }; };
+  const reqOk = r => typeof r === 'string' && /^[a-z0-9]{8,40}$/i.test(r);
+  const ret = o => Object.assign({ wallet: L.pub(F().w), now: nowT() }, o);
+  const keep = (a, n) => { if (a.length > n) a.length = n; };
+  const trimOps = f => { const k = Object.keys(f.ops); if (k.length > 40) k.sort((a, b) => (f.ops[a].at || 0) - (f.ops[b].at || 0)).slice(0, k.length - 40).forEach(x => delete f.ops[x]); };
+  const save = () => { try { saveGame(); } catch (e) {} };
+  const off = () => !!(M7.SERVER || M7.mock);
+  const show = () => { try { if (!off() && CLOUD.user) M7.setWallet(L.pub(F().w), CLOUD.user.uid, 'local'); } catch (e) {} };
+  const pubO = (id, o) => ({ id, kind: o.kind, sku: o.sku, amount: o.amount, status: o.status, gw: 'manual', qrUrl: null, qrString: null, createdAt: o.createdAt, expiresAt: o.expiresAt, payRef: o.payRef || null });
+  const newId = () => { const d = new Date(Date.now() + 7 * 3600e3), p = n => String(n).padStart(2, '0'), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
+    const r = new Uint8Array(6); try { crypto.getRandomValues(r); } catch (e) { for (let i = 0; i < 6; i++) r[i] = Math.random() * 256; }
+    for (let i = 0; i < 6; i++) s += A[r[i] % A.length]; return 'M7' + p(d.getUTCFullYear() % 100) + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + '-' + s; };
+  const myOrders = async uid => { const m = fm(), s = await m.getDocs(m.query(m.collection(fdb(), 'm7_orders'), m.where('uid', '==', uid))); const L2 = []; s.forEach(x => L2.push(Object.assign({ id: x.id }, x.data()))); return L2.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); };
+
+  /* a paid order becomes diamonds/items exactly once: first the flag in Firestore, then the wallet */
+  const claiming = new Set();
+  async function claimGot(id) { if (claiming.has(id) || !CLOUD.user) return false; claiming.add(id); const uid = CLOUD.user.uid, m = fm();
+    try { const o = await m.runTransaction(fdb(), async tx => { const s = await tx.get(oref(id)); if (!s.exists()) return null; const d = s.data();
+          if (d.uid !== uid || d.status !== 'paid' || d.got) return null; tx.update(oref(id), { got: true, gotAt: Date.now() }); return d; });
+      if (!o || !CLOUD.user || CLOUD.user.uid !== uid) return false; const f = F(); if (f.got[id]) return false;
+      const w = f.w, r = L.pay(w, o.kind, o.sku, CAT); f.w = w; f.got[id] = 1;
+      f.t.unshift({ type: o.kind === 'bundle' ? 'bundle' : 'topup', sku: o.sku, dia: r.err ? 0 : r.results.reduce((a, x) => a + (x.dia || 0), 0), rp: o.amount, ref: id, at: Date.now() }); keep(f.t, 60);
+      save(); show();
+      try { UI.note('legend', { t: TR('Top up successful', 'Top up berhasil'), s: TR('Order ', 'Pesanan ') + id, ic: 'gem' }); AU.sfx('win'); } catch (e) {}
+      return true; }
+    catch (e) { console.warn('[M7 free] claim', id, e && e.code); return false; } finally { claiming.delete(id); } }
+  async function sweep() { if (off() || !CLOUD.user || !CLOUD.db || !navigator.onLine) return; try { for (const o of await myOrders(CLOUD.user.uid)) if (o.status === 'paid' && !o.got) await claimGot(o.id); } catch (e) {} }
+
+  const API = {
+    async m7Wallet() { uidOf(); setTimeout(sweep, 50); return ret({}); },
+    async m7Gacha(d) { uidOf(); const banner = d.banner === 'myth' ? 'myth' : d.banner === 'std' ? 'std' : '', n = d.n === 10 ? 10 : d.n === 1 ? 1 : 0;
+      if (!banner || !n || !reqOk(d.req)) fail('invalid-argument', 'bad-count'); const f = F(), k = 'g_' + d.req; if (f.ops[k]) return ret({ results: f.ops[k].results, cost: f.ops[k].cost });
+      const w = f.w, now = Date.now(); if (now - (w.lastOp || 0) < 600) fail('resource-exhausted', 'slow-down');
+      const r = L.pull(w, banner, n, !!d.tix, rng, CAT); if (r.err) fail('failed-precondition', r.err); w.lastOp = now; f.w = w;
+      f.ops[k] = { results: r.results, cost: r.cost, at: now }; trimOps(f);
+      f.g.unshift({ banner, n, results: r.results, cost: r.cost, at: now }); keep(f.g, 50);
+      f.t.unshift({ type: 'gacha', banner, n, dia: -(r.cost.dia || 0), tix: r.cost.tix || 0, ref: d.req, at: now }); keep(f.t, 60);
+      save(); return ret({ results: r.results, cost: r.cost }); },
+    async m7Buy(d) { uidOf(); const cur = d.cur === 'shard' ? 'shard' : 'dia'; if (typeof d.sku !== 'string' || !CAT.items[d.sku] || !reqOk(d.req)) fail('invalid-argument', 'not-for-sale');
+      const f = F(), k = 'b_' + d.req; if (f.ops[k]) return ret({ results: f.ops[k].results }); const w = f.w, now = Date.now();
+      if (now - (w.lastOp || 0) < 600) fail('resource-exhausted', 'slow-down'); const r = L.buy(w, d.sku, cur, nowT(), CAT); if (r.err) fail('failed-precondition', r.err);
+      w.lastOp = now; f.w = w; f.ops[k] = { results: r.results, at: now }; trimOps(f);
+      f.t.unshift({ type: 'buy', sku: d.sku, dia: -(r.cost.dia || 0), shard: r.cost.shard || 0, ref: d.sku, at: now }); keep(f.t, 60);
+      save(); return ret({ results: r.results }); },
+    async m7Daily() { uidOf(); const f = F(), w = f.w, now = nowT(); const r = L.daily(w, now, CAT); if (r.err) fail('failed-precondition', r.err); f.w = w;
+      f.t.unshift({ type: 'daily', day: r.day, dia: CAT.daily[r.day - 1].dia, ref: CAT.wibDay(now), at: Date.now() }); keep(f.t, 60);
+      save(); return ret({ day: r.day, results: r.results }); },
+    async m7Hist(d) { const uid = uidOf(), f = F(); if (d.kind === 'gacha') return ret({ list: f.g.slice(0, 50) });
+      let orders = []; try { online(); orders = (await myOrders(uid)).slice(0, 40).map(o => pubO(o.id, o)); } catch (e) {} return ret({ orders, list: f.t.slice(0, 60) }); },
+    async m7TopupCreate(d) { const uid = uidOf(); online(); const kind = d.kind === 'bundle' ? 'bundle' : d.kind === 'pack' ? 'pack' : ''; if (!kind || typeof d.sku !== 'string') fail('invalid-argument', 'not-for-sale');
+      const now = Date.now(), c = L.canOrder(F().w, kind, d.sku, nowT(), CAT); if (c.err) fail('failed-precondition', c.err);
+      let open = 0; for (const o of await myOrders(uid)) { const live = o.status === 'pending' && o.expiresAt > now; if (live && o.kind === kind && o.sku === d.sku) return ret({ order: pubO(o.id, o) }); if (live || o.status === 'review') open++; }
+      if (open >= 3) fail('failed-precondition', 'too-many');
+      const id = newId(), o = { uid, name: String((CLOUD.user.displayName || 'Player')).slice(0, 40) || 'Player', kind, sku: d.sku, amount: c.sku.rp, status: 'pending', gw: 'manual', createdAt: now, expiresAt: now + TTL };
+      await fm().setDoc(oref(id), o); return ret({ order: pubO(id, o) }); },
+    async m7TopupCheck(d) { const uid = uidOf(); online(); const id = String(d.id || ''), s = await fm().getDoc(oref(id)); if (!s.exists() || s.data().uid !== uid) fail('not-found', 'order');
+      const o = s.data(); if (o.status === 'paid' && !o.got) await claimGot(id);
+      if (o.status === 'pending' && o.expiresAt < Date.now() - 5 * 60000) { try { await fm().updateDoc(oref(id), { status: 'expired', closedAt: Date.now() }); } catch (e) {} o.status = 'expired'; }
+      return ret({ order: pubO(id, o) }); },
+    async m7TopupCancel(d) { const uid = uidOf(); online(); const id = String(d.id || ''), s = await fm().getDoc(oref(id)); if (!s.exists() || s.data().uid !== uid) fail('not-found', 'order');
+      const o = s.data(); if (o.status !== 'pending') return ret({ order: pubO(id, o) }); await fm().updateDoc(oref(id), { status: 'cancelled', closedAt: Date.now() }); o.status = 'cancelled'; return ret({ order: pubO(id, o) }); },
+    async m7TopupClaim(d) { const uid = uidOf(); online(); const id = String(d.id || ''), s = await fm().getDoc(oref(id)); if (!s.exists() || s.data().uid !== uid) fail('not-found', 'order');
+      const o = s.data(); if (o.status !== 'pending') return ret({ order: pubO(id, o) }); const payRef = String(d.ref || '').replace(/[^\w\-. ]/g, '').slice(0, 40);
+      await fm().updateDoc(oref(id), { status: 'review', payRef, reviewAt: Date.now() }); o.status = 'review'; o.payRef = payRef; return ret({ order: pubO(id, o) }); },
+    async m7Admin(d) { const uid = uidOf(); online(); const m = fm(), op = d.op;
+      if (op === 'list') { const s = await m.getDocs(m.query(m.collection(fdb(), 'm7_orders'), m.orderBy('createdAt', 'desc'), m.limit(150))), orders = [], day = CAT.wibDay(Date.now()); let sumToday = 0, sumAll = 0;
+        s.forEach(x => { const o = x.data(); orders.push(Object.assign(pubO(x.id, o), { uid: o.uid, name: o.name || '' })); if (o.status === 'paid') { sumAll += o.amount; if (CAT.wibDay(o.paidAt || o.createdAt) === day) sumToday += o.amount; } });
+        const tx = orders.filter(o => o.status === 'paid').slice(0, 100).map(o => ({ type: o.kind === 'bundle' ? 'bundle' : 'topup', uid: o.uid, ref: o.id, dia: 0, at: o.createdAt }));
+        return { orders, tx, sumToday, sumAll, now: Date.now() }; }
+      const id = String(d.id || ''), s = await m.getDoc(oref(id)); if (!s.exists()) fail('not-found', 'order'); const o = s.data();
+      if (op === 'approve') { if (o.status === 'paid') return { order: pubO(id, o), now: Date.now() };
+        const ref = String(d.ref || '').toUpperCase().replace(/[^A-Z0-9\-]/g, '').slice(0, 40); if (ref.length < 4) fail('invalid-argument', TR('Enter the reference number from your merchant app.', 'Isi nomor referensi dari aplikasi merchant.'));
+        const rs = await m.getDoc(m.doc(fdb(), 'm7_refs', ref)); if (rs.exists()) fail('already-exists', TR('This reference number was already used for order ', 'Nomor referensi ini sudah dipakai untuk pesanan ') + (rs.data().orderId || '?'));
+        const b = m.writeBatch(fdb()); b.set(m.doc(fdb(), 'm7_refs', ref), { orderId: id, by: uid, at: Date.now() });
+        b.update(oref(id), { status: 'paid', paidAt: Date.now(), ref, verifiedBy: uid }); await b.commit(); return { order: pubO(id, Object.assign({}, o, { status: 'paid' })), now: Date.now() }; }
+      if (op === 'reject') { if (o.status === 'paid') fail('failed-precondition', TR('Already paid.', 'Sudah lunas.')); await m.updateDoc(oref(id), { status: 'failed', note: String(d.note || 'rejected').slice(0, 120), verifiedBy: uid, verifiedAt: Date.now() }); return { ok: 1 }; }
+      fail('invalid-argument', 'op'); }
+  };
+
+  const call0 = M7.call;
+  M7.call = async function (name, data) { if (M7.mock || M7.SERVER) return call0.apply(this, arguments); const h = API[name]; if (!h) fail('not-found', name);
+    const d = await h(data || {}); M7.srvOk = true; return d; };
+  M7.free = { API, sweep, claimGot, F };
+
+  /* the wallet shown everywhere comes from the save; paid orders are picked up live */
+  const listen0 = M7.listen;
+  M7.listen = function () { if (off()) return listen0.apply(this, arguments);
+    if (M7.unW) { try { M7.unW(); } catch (e) {} M7.unW = null; } const u = CLOUD.user; if (!u) return; show();
+    if (!CLOUD.db || !CLOUD.m || !CLOUD.m.onSnapshot) return; const m = fm(), uid = u.uid;
+    try { M7.unW = m.onSnapshot(m.query(m.collection(fdb(), 'm7_orders'), m.where('uid', '==', uid)), s => { if (!CLOUD.user || CLOUD.user.uid !== uid) return;
+        s.forEach(x => { const o = x.data(); if (o.status === 'paid' && !o.got) claimGot(x.id); }); }, e => console.warn('[M7 free] orders', e && e.code)); } catch (e) {} };
+  /* when the cloud save replaces SAVE (sign-in, another device), show its wallet */
+  if (CLOUD.install) { const in0 = CLOUD.install; CLOUD.install = function () { const r = in0.apply(this, arguments); setTimeout(show, 0); return r; }; }
+  if (CLOUD.user) setTimeout(() => { if (off()) return; show(); M7.listen(); sweep(); }, 0);
 }
 
 } catch (e) { console.error('[M7] init', e); }
