@@ -1,0 +1,684 @@
+rules_version = '2';
+
+// =====================================================================================
+//  DRAGON-SLAYER · Firestore Security Rules · fase2.7 (2026-12-12)
+//
+//  Runs on the free Spark plan: every check lives here, no Cloud Functions.
+//  Deploy AFTER the matching game build (index.html fase2.7) is online. See README.md.
+//
+//  Roles (checked here, never trusted from the game):
+//    owner   : the account below, fixed in these rules
+//    admin   : roles/{uid}.role == 'admin'  (older shop_admins/{uid} documents still count as admin)
+//    mod     : roles/{uid}.role == 'mod'     bans, bug reports, leaderboard removals
+//    viewer  : roles/{uid}.role == 'viewer'  read-only staff dashboards
+//  Only the owner can change roles. Every staff write must be logged in the same batch
+//  (admin_log + admin_last, see logged()). Staff rows on the leaderboard must carry no score.
+// =====================================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- who is asking
+    function signedIn() { return request.auth != null; }
+    function ownerUid() { return 'sYuXSJCAIcYncwW8naTcoy7Pw4g1'; }
+    function isOwner() { return signedIn() && request.auth.uid == ownerUid(); }
+    function at(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+
+    function roleOf() {
+      let r = get(at('roles', request.auth.uid));
+      return r == null ? '' : r.data.role;
+    }
+    function legacyAdmin() { return exists(at('shop_admins', request.auth.uid)); }
+    function isAdmin() { return isOwner() || (signedIn() && (roleOf() == 'admin' || legacyAdmin())); }
+    function isMod() { return isOwner() || (signedIn() && (roleOf() in ['admin', 'mod'] || legacyAdmin())); }
+    function isStaff() { return isOwner() || (signedIn() && (roleOf() in ['admin', 'mod', 'viewer'] || legacyAdmin())); }
+    function banned() { return exists(at('bans', request.auth.uid)); }
+    function mine(u) { return signedIn() && request.auth.uid == u; }
+
+    // Audit: the staff member writes admin_last/{uid} = {log: <id>, at: serverTimestamp()} and admin_log/<id>
+    // in the same batch or transaction. at == request.time proves admin_last was written by this very request.
+    function logged() {
+      let p = getAfter(at('admin_last', request.auth.uid));
+      return p != null && p.data.at == request.time && existsAfter(at('admin_log', p.data.log));
+    }
+
+    // ---------------------------------------------------------------- small checks
+    function str(v, max) { return v is string && v.size() <= max; }
+    function nat(v, max) { return v is int && v >= 0 && v <= max; }
+    function onlyKeys(k) { return request.resource.data.keys().hasOnly(k); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function clientMs(v) { return v is int && math.abs(v - request.time.toMillis()) < 86400000; }
+
+    // ================================================================ PLAYER DATA
+
+    // Cloud save: one document per account. Admins may read it (support), nobody else.
+    match /saves/{u} {
+      allow get: if mine(u) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if mine(u) && saveOk();
+      allow delete: if false;
+    }
+    function saveOk() {
+      let d = request.resource.data;
+      return onlyKeys(['save', 'client', 'updatedAt', 'name', 'summary', 'v'])
+        && str(d.save, 900000) && (d.client is int || d.client is float)
+        && d.updatedAt == request.time && str(d.name, 100)
+        && (d.summary == null || d.summary is map) && d.v is int;
+    }
+
+    // Usernames: the index that keeps names unique. Public so the sign-up form can check a name.
+    match /usernames/{key} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if signedIn() && nameKeyOk(key)
+        && onlyKeys(['uid', 'name', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.lower() == key
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+    function nameKeyOk(k) {
+      return k.matches('^[a-z0-9_]{3,16}$') && !k.matches('^_.*') && !k.matches('.*_$') && !k.matches('^[0-9]+$');
+    }
+
+    // Online heartbeat (admin dashboard).
+    match /presence/{u} {
+      allow get, list: if isStaff();
+      allow create, update: if mine(u)
+        && onlyKeys(['t', 'name', 'lvl', 'st', 'scr', 'rv', 'fps', 'dev'])
+        && request.resource.data.t is int && str(request.resource.data.name, 40)
+        && request.resource.data.lvl is int && request.resource.data.st is int
+        && str(request.resource.data.scr, 20) && request.resource.data.rv is bool
+        && request.resource.data.fps is int && request.resource.data.dev in ['m', 'd'];
+      allow delete: if false;
+    }
+
+    // ================================================================ LEADERBOARD
+    // Each player writes only their own row. The values must be well formed, staff rows carry no score,
+    // and a row cannot jump faster than the game allows (see paced()).
+    match /board/{u} {
+      allow get, list: if true;
+      allow create: if mine(u) && !banned() && boardOk(null);
+      allow update: if mine(u) && !banned() && boardOk(resource.data);
+      allow delete: if isMod() && logged();
+    }
+    function boardKeys() {
+      return ['name', 'ch', 'lvl', 'boss', 'surv', 'pvpW', 'pvpL', 'pvp', 'play', 'ach', 'upd', 'wk', 'wkPts', 'mo', 'moPts', 'updatedAt'];
+    }
+    function boardOk(old) {
+      let d = request.resource.data;
+      return (old == null ? onlyKeys(boardKeys()) : d.diff(old).affectedKeys().hasOnly(boardKeys()))
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 24
+        && d.ch in ['sam', 'sya']
+        && nat(d.lvl, 1000) && nat(d.boss, 10000000) && nat(d.surv, 10000000)
+        && nat(d.pvpW, 10000000) && nat(d.pvpL, 10000000) && d.pvp is int
+        && nat(d.play, 100000000) && nat(d.ach, 5000) && d.upd is int
+        && nat(d.wkPts, 2000000000) && nat(d.moPts, 2000000000)
+        && d.wk is string && d.mo is string
+        && d.updatedAt == request.time
+        && (isStaff() ? staffRow(d) : playerRow(d))
+        && (old == null || paced(old, d));
+    }
+    function staffRow(d) {
+      return d.lvl == 0 && d.boss == 0 && d.surv == 0 && d.pvpW == 0 && d.pvpL == 0 && d.pvp == 0
+        && d.play == 0 && d.ach == 0 && d.wkPts == 0 && d.moPts == 0 && d.wk == '' && d.mo == '';
+    }
+    function playerRow(d) {
+      return d.pvp == 1000 + 25 * (d.pvpW - d.pvpL)
+        && d.wk.matches('^w_20[0-9]{2}_[0-9]{2}$') && d.mo.matches('^m_20[0-9]{2}_[0-9]{2}$');
+    }
+    // Growth limits per write. 'gap' is the time since the previous row was written (server clock).
+    // Generous on purpose: an honest player never reaches them, a forged jump does.
+    function paced(old, d) {
+      let prev = old.get('updatedAt', null);
+      let gap = prev is timestamp ? request.time.toMillis() - prev.toMillis() : 86400000;
+      let mins = gap / 60000;
+      return gap >= 3000
+        && d.lvl <= old.get('lvl', 0) + 3 + mins * 2
+        && d.boss <= old.get('boss', 0) + 3 + mins * 3
+        && d.pvpW <= old.get('pvpW', 0) + 1 + mins
+        && d.pvpL <= old.get('pvpL', 0) + 1 + mins
+        && d.ach <= old.get('ach', 0) + 10 + mins * 5
+        && d.play <= old.get('play', 0) + 30 + mins * 2
+        && d.wkPts <= (d.wk == old.get('wk', '') ? old.get('wkPts', 0) : 0) + 250000 + mins * 60000
+        && d.moPts <= (d.mo == old.get('mo', '') ? old.get('moPts', 0) : 0) + 250000 + mins * 60000;
+    }
+
+    // Hall of Legends: written by the daily server job (Admin SDK) or, as a fallback, by an admin.
+    match /hall/{id} {
+      allow get, list: if true;
+      allow write: if isAdmin() && logged();
+    }
+
+    // ================================================================ SHOP (WhatsApp orders, approved by an admin)
+
+    match /shop_items/{sku} {
+      allow get, list: if true;
+      allow write: if isAdmin() && logged();
+    }
+    match /shop_config/{id} {
+      allow get, list: if true;
+      allow write: if isAdmin() && logged();
+    }
+
+    // Premium Shop order. The player creates it and may claim (payment reference) or cancel it while pending.
+    // Only an admin can mark it paid, and only together with its grant.
+    match /shop_orders/{id} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if signedIn() && !banned() && pxOrderOk(id);
+      allow update: if signedIn() && (pxPlayerUpdate() || (isAdmin() && logged() && pxAdminUpdate(id)));
+      allow delete: if false;
+    }
+    // Price: the admin's override in shop_items, otherwise the tier price. An item switched off cannot be ordered.
+    function pxPrice(sku, tier) {
+      let o = get(at('shop_items', sku));
+      return o == null ? (tier == 'epic' ? 15000 : 8000)
+        : ((o.data.get('off', false) == true || o.data.get('del', false) == true) ? -1
+          : (o.data.get('price', null) is int ? o.data.price : (tier == 'epic' ? 15000 : 8000)));
+    }
+    function pxOrderOk(id) {
+      let d = request.resource.data;
+      return id.matches('^DS[0-9]{6}-[A-Z2-9]{6}$')
+        && onlyKeys(['uid', 'name', 'sku', 'item', 'tier', 'amount', 'status', 'mode', 'createdAt'])
+        && d.uid == request.auth.uid && d.status == 'pending' && d.mode == 'wa'
+        && d.createdAt == request.time && str(d.name, 60) && str(d.item, 160)
+        && d.sku is string && d.sku.size() > 0 && d.sku.size() <= 60
+        && d.tier in ['basic', 'epic']
+        && !(d.sku.matches('^px_[a-z]+_e$') && d.tier != 'epic')
+        && !(d.sku.matches('^px_[a-z]+_b$') && d.tier != 'basic')
+        && d.amount == pxPrice(d.sku, d.tier);
+    }
+    function pxPlayerUpdate() {
+      let o = resource.data;
+      let d = request.resource.data;
+      return o.uid == request.auth.uid && o.status == 'pending' && (
+        (changed().hasOnly(['status', 'payRef', 'claimedAt']) && d.status == 'review'
+          && str(d.payRef, 40) && d.claimedAt == request.time)
+        || (changed().hasOnly(['status']) && d.status == 'cancelled'));
+    }
+    function pxAdminUpdate(id) {
+      let o = resource.data;
+      let d = request.resource.data;
+      return o.status != 'paid' && d.verifiedBy == request.auth.uid && d.verifiedAt == request.time && (
+        (changed().hasOnly(['status', 'paidAmount', 'adminRef', 'verifiedBy', 'verifiedAt', 'via'])
+          && d.status == 'paid' && d.paidAmount == o.amount && d.via == 'wa' && str(d.adminRef, 40)
+          && existsAfter(at('shop_grants', id)))
+        || (changed().hasOnly(['status', 'note', 'verifiedBy', 'verifiedAt'])
+          && d.status == 'failed' && str(d.note, 120)));
+    }
+
+    // What a paid Premium Shop order gives. Created only by an admin, in the same transaction that marks
+    // the order paid, and it must match that order exactly.
+    match /shop_grants/{oid} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if isAdmin() && logged() && grantOk(oid);
+      allow update: if isAdmin() && logged() && changed().hasOnly(['revoked', 'revokedAt', 'revokedBy']);
+      allow delete: if false;
+    }
+    function grantOk(oid) {
+      let d = request.resource.data;
+      let before = get(at('shop_orders', oid));
+      let after = getAfter(at('shop_orders', oid));
+      return before != null && after != null && before.data.status != 'paid' && after.data.status == 'paid'
+        && onlyKeys(['uid', 'sku', 'orderId', 'amount', 'by', 'via', 'at'])
+        && d.uid == after.data.uid && d.sku == after.data.sku && d.orderId == oid
+        && d.amount == after.data.amount && d.by == request.auth.uid && d.via == 'wa' && d.at == request.time;
+    }
+
+    // Payment reference numbers: one reference can confirm only one order.
+    match /shop_refs/{r} {
+      allow get, list: if isStaff();
+      allow create: if isAdmin() && logged() && refOk('shop_orders', 'adminRef', r);
+      allow update, delete: if false;
+    }
+    match /m7_refs/{r} {
+      allow get, list: if isStaff();
+      allow create: if isAdmin() && logged() && refOk('m7_orders', 'ref', r);
+      allow update, delete: if false;
+    }
+    function refOk(col, field, r) {
+      let d = request.resource.data;
+      let o = getAfter(at(col, d.orderId));
+      return onlyKeys(['orderId', 'by', 'at']) && d.orderId is string && d.by == request.auth.uid
+        && (d.at == request.time || d.at is int)
+        && o != null && o.data.status == 'paid' && o.data.get(field, '') == r;
+    }
+
+    // Diamonds / bundles order (Mega7). Prices are fixed here so a forged amount cannot be ordered.
+    // If the game changes these prices, change them here too.
+    match /m7_orders/{id} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if signedIn() && !banned() && m7OrderOk(id);
+      allow update: if signedIn() && (m7PlayerUpdate() || (isAdmin() && logged() && m7AdminUpdate()));
+      allow delete: if false;
+    }
+    function m7Price(kind, sku) {
+      let packs = {'p60': 5000, 'p125': 10000, 'p260': 20000, 'p680': 50000, 'p1400': 100000, 'p2900': 200000};
+      let bundles = {'b_dlord': 50000, 'b_start': 15000, 'b_shadow': 30000, 'b_celest': 75000, 'b_winter': 25000};
+      return kind == 'pack' ? packs.get(sku, -1) : (kind == 'bundle' ? bundles.get(sku, -1) : -1);
+    }
+    function m7OrderOk(id) {
+      let d = request.resource.data;
+      return id.matches('^M7[0-9]{6}-[A-Z2-9]{6}$')
+        && onlyKeys(['uid', 'name', 'kind', 'sku', 'amount', 'status', 'gw', 'createdAt'])
+        && d.uid == request.auth.uid && d.status == 'pending' && d.gw == 'wa'
+        && str(d.name, 60) && d.kind in ['pack', 'bundle'] && d.sku is string
+        && d.amount == m7Price(d.kind, d.sku) && clientMs(d.createdAt);
+    }
+    function m7PlayerUpdate() {
+      let o = resource.data;
+      let d = request.resource.data;
+      return o.uid == request.auth.uid && (
+        (o.status == 'pending' && changed().hasOnly(['status', 'payRef', 'reviewAt'])
+          && d.status == 'review' && str(d.payRef, 40) && d.reviewAt is int)
+        || (o.status == 'pending' && changed().hasOnly(['status', 'closedAt'])
+          && d.status == 'cancelled' && d.closedAt is int)
+        || (o.status == 'paid' && o.get('got', false) == false && changed().hasOnly(['got', 'gotAt'])
+          && d.got == true && d.gotAt is int));
+    }
+    function m7AdminUpdate() {
+      let o = resource.data;
+      let d = request.resource.data;
+      return o.status != 'paid' && d.verifiedBy == request.auth.uid && d.verifiedAt is int && (
+        (changed().hasOnly(['status', 'paidAt', 'verifiedAt', 'verifiedBy', 'via', 'ref'])
+          && d.status == 'paid' && d.paidAt is int && d.via == 'wa' && str(d.ref, 40))
+        || (changed().hasOnly(['status', 'note', 'verifiedBy', 'verifiedAt'])
+          && d.status == 'failed' && str(d.note, 120)));
+    }
+
+    // Old server wallets: read only (the free mode keeps the wallet in the save).
+    match /m7_wallets/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow write: if false;
+    }
+
+    // Donation confirmations: the player reports, an admin checks by hand.
+    match /donations/{id} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if signedIn() && !banned() && id.matches('^DN[0-9]{6}-[A-Z2-9]{6}$')
+        && onlyKeys(['uid', 'name', 'amount', 'msg', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid && str(request.resource.data.name, 60)
+        && nat(request.resource.data.amount, 10000000) && request.resource.data.amount >= 1000
+        && str(request.resource.data.msg, 120) && request.resource.data.status == 'review'
+        && clientMs(request.resource.data.createdAt);
+      allow update: if isAdmin() && logged() && resource.data.status == 'review'
+        && changed().hasOnly(['status', 'verifiedBy', 'verifiedAt'])
+        && request.resource.data.status in ['paid', 'failed']
+        && request.resource.data.verifiedBy == request.auth.uid && request.resource.data.verifiedAt is int;
+      allow delete: if false;
+    }
+
+    // ================================================================ ADMINISTRATION
+
+    match /admin_log/{id} {
+      allow get, list: if isStaff();
+      allow create: if isStaff() && logOk(id);
+      allow update, delete: if false;
+    }
+    function logOk(id) {
+      let d = request.resource.data;
+      let p = getAfter(at('admin_last', request.auth.uid));
+      return onlyKeys(['by', 'byName', 'act', 'target', 'info', 'at'])
+        && d.by == request.auth.uid && d.at == request.time && str(d.byName, 40)
+        && d.act is string && d.act.size() > 0 && d.act.size() <= 40
+        && str(d.target, 80) && str(d.info, 300)
+        && p != null && p.data.log == id && p.data.at == request.time;
+    }
+    match /admin_last/{u} {
+      allow get: if isStaff();
+      allow create, update: if isStaff() && mine(u) && onlyKeys(['log', 'at'])
+        && str(request.resource.data.log, 60) && request.resource.data.at == request.time
+        && existsAfter(at('admin_log', request.resource.data.log));
+      allow delete: if false;
+    }
+
+    match /roles/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow create, update: if isOwner() && logged() && u != ownerUid()
+        && onlyKeys(['role', 'name', 'by', 'at'])
+        && request.resource.data.role in ['admin', 'mod', 'viewer']
+        && str(request.resource.data.name, 40)
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if isOwner() && logged();
+    }
+    // Older admin list (made in the console). Still honoured; only the owner may change it now.
+    match /shop_admins/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow write: if isOwner() && logged();
+    }
+
+    match /reviewers/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow create, update: if isAdmin() && logged() && onlyKeys(['name', 'by', 'at'])
+        && str(request.resource.data.name, 40) && request.resource.data.by == request.auth.uid
+        && request.resource.data.at is int;
+      allow delete: if isAdmin() && logged();
+    }
+    match /bans/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow create, update: if isMod() && logged() && u != ownerUid() && onlyKeys(['why', 'by', 'at'])
+        && str(request.resource.data.why, 120) && request.resource.data.by == request.auth.uid
+        && request.resource.data.at is int;
+      allow delete: if isMod() && logged();
+    }
+
+    match /game_config/{id} {
+      allow get, list: if true;
+      allow write: if isAdmin() && logged();
+    }
+
+    // Gifts from an admin. The player's game flips 'claimed' once; the gift can never be applied twice.
+    // A progress reset may only target a reviewer account.
+    match /admin_gifts/{id} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if isAdmin() && logged()
+        && request.resource.data.uid is string && request.resource.data.by == request.auth.uid
+        && request.resource.data.claimed == false && request.resource.data.at is int
+        && (!('reset' in request.resource.data) || exists(at('reviewers', request.resource.data.uid)));
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && resource.data.claimed == false
+        && changed().hasOnly(['claimed', 'claimedAt'])
+        && request.resource.data.claimed == true && request.resource.data.claimedAt is int;
+      allow delete: if false;
+    }
+
+    match /bug_reports/{id} {
+      allow get, list: if isStaff();
+      allow create: if signedIn() && !banned() && id.matches('^BG[A-Z0-9]{6,24}$')
+        && onlyKeys(['uid', 'name', 'cat', 'text', 'st', 'stn', 'fps', 'dev', 'gfx', 'lvl', 'rv', 'status', 'at'])
+        && request.resource.data.uid == request.auth.uid && str(request.resource.data.name, 40)
+        && str(request.resource.data.cat, 20)
+        && request.resource.data.text is string && request.resource.data.text.size() >= 8
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.st is int && str(request.resource.data.stn, 40)
+        && request.resource.data.fps is int && str(request.resource.data.dev, 200)
+        && str(request.resource.data.gfx, 20) && request.resource.data.lvl is int
+        && request.resource.data.rv is bool && request.resource.data.status == 'new'
+        && request.resource.data.at == request.time;
+      allow update: if isMod() && logged() && changed().hasOnly(['status', 'by', 'upd'])
+        && request.resource.data.status in ['new', 'doing', 'done']
+        && request.resource.data.by == request.auth.uid && request.resource.data.upd is int;
+      allow delete: if false;
+    }
+
+    // ================================================================ FRIENDS AND PRIVATE CHAT
+    // friends/{uid}/list/{other} = {st: 'out' | 'in' | 'ok' | 'blk', name, at}. Only the owner reads a list.
+    // A request writes both entries in one batch ('out' in mine, 'in' in theirs), an accept turns both into 'ok'.
+    // Names must be the registered usernames (usernames index), so nobody can pose as someone else.
+    // A block is my own 'blk' entry: the other side can neither remove it nor send a new request over it.
+    function fpath(a, b) { return /databases/$(database)/documents/friends/$(a)/list/$(b); }
+    function nameOf(n, u) {
+      let x = n is string && n.size() > 0 && n.size() <= 24 ? get(at('usernames', n.lower())) : null;
+      return x != null && x.data.uid == u;
+    }
+    match /friends/{u}/list/{o} {
+      allow get, list: if mine(u);
+      allow create, update: if signedIn() && u != o && (mine(u) ? frMine(u, o) : (request.auth.uid == o && frTheirs(u, o)));
+      allow delete: if mine(u) || (signedIn() && request.auth.uid == o && resource.data.st != 'blk');
+    }
+    function frMine(u, o) {
+      let d = request.resource.data;
+      let t = getAfter(fpath(o, u));
+      return onlyKeys(['st', 'name', 'at']) && d.at == request.time && (
+        (d.st == 'out' && resource == null && t != null && t.data.st == 'in' && nameOf(d.name, o)
+          && getAfter(at('fmeta', u)).data.t == request.time)
+        || (d.st == 'ok' && resource != null && resource.data.st == 'in' && t != null && t.data.st == 'ok' && nameOf(d.name, o))
+        || (d.st == 'blk' && str(d.name, 24)));
+    }
+    function frTheirs(u, o) {
+      let d = request.resource.data;
+      let t = getAfter(fpath(o, u));
+      return onlyKeys(['st', 'name', 'at']) && d.at == request.time && nameOf(d.name, o) && t != null && (
+        (d.st == 'in' && resource == null && t.data.st == 'out')
+        || (d.st == 'ok' && resource != null && resource.data.st == 'out' && t.data.st == 'ok'));
+    }
+    // Friend requests: at most one every 3 seconds and 30 a day (WIB) per account.
+    match /fmeta/{u} {
+      allow get: if mine(u);
+      allow create: if mine(u) && fmetaOk(null);
+      allow update: if mine(u) && fmetaOk(resource.data);
+      allow delete: if false;
+    }
+    function fmetaOk(old) {
+      let d = request.resource.data;
+      return onlyKeys(['t', 'day', 'n']) && d.t == request.time && d.day == wibDay()
+        && (old == null ? d.n == 1
+          : (request.time.toMillis() - old.t.toMillis() >= 3000 && (old.day == d.day ? (d.n == old.n + 1 && d.n <= 30) : d.n == 1)));
+    }
+    function areFriends(a, b) {
+      let x = get(fpath(a, b));
+      let y = get(fpath(b, a));
+      return x != null && y != null && x.data.st == 'ok' && y.data.st == 'ok';
+    }
+    // chats/{a_b} (the two account ids, sorted) = {m: [a, b], last: {by, x, t}, ls: {uid: last send}, rd: {uid: last read}}.
+    // Only the two members read it or its messages. Sending needs both to still be friends, one message per second per sender.
+    match /chats/{cid} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.m);
+      allow list: if signedIn() && request.auth.uid in resource.data.m;
+      allow create: if signedIn() && chatCreate(cid);
+      allow update: if signedIn() && request.auth.uid in resource.data.m && chatUpdate();
+      allow delete: if false;
+      match /msgs/{mid} {
+        allow get, list: if signedIn() && request.auth.uid in get(at('chats', cid)).data.m;
+        allow create: if signedIn() && msgOk(cid, mid);
+        allow update, delete: if false;
+      }
+    }
+    function sentNow(d, old) {
+      let u = request.auth.uid;
+      return d.last.keys().hasOnly(['by', 'x', 't']) && d.last.by == u && d.last.t == request.time && str(d.last.x, 80)
+        && d.ls[u] == request.time
+        && (old == null || !(u in old.ls) || request.time.toMillis() - old.ls[u].toMillis() >= 1000);
+    }
+    function chatCreate(cid) {
+      let d = request.resource.data;
+      let p = cid.split('_');
+      let u = request.auth.uid;
+      return p.size() == 2 && p[0] < p[1] && d.m == [p[0], p[1]] && u in d.m
+        && onlyKeys(['m', 'last', 'ls', 'rd']) && d.ls.keys().hasOnly([u]) && d.rd.keys().hasOnly([u])
+        && sentNow(d, null) && areFriends(p[0], p[1]);
+    }
+    function chatUpdate() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let u = request.auth.uid;
+      return d.m == o.m && d.rd.diff(o.rd).affectedKeys().hasOnly([u]) && (
+        (changed().hasOnly(['rd']) && d.rd[u] == request.time)
+        || (changed().hasOnly(['last', 'ls', 'rd']) && d.ls.diff(o.ls).affectedKeys().hasOnly([u])
+          && sentNow(d, o) && areFriends(d.m[0], d.m[1])));
+    }
+    function noLinks(x) {
+      return !x.lower().matches('(?s).*(https?:|www[.]|[a-z0-9-]+[.](com|net|org|id|io|xyz|me|gg|ly|co|app|site)([^a-z0-9]|$)).*');
+    }
+    function msgOk(cid, mid) {
+      let d = request.resource.data;
+      let c = getAfter(at('chats', cid));
+      let u = request.auth.uid;
+      return mid.size() <= 40 && onlyKeys(['by', 'x', 'at']) && d.by == u && d.at == request.time
+        && d.x is string && d.x.size() > 0 && d.x.size() <= 300 && noLinks(d.x)
+        && c != null && u in c.data.m && c.data.ls[u] == request.time;
+    }
+    // A reported message is copied for the moderators: it must be a real message of the other member.
+    match /chat_reports/{id} {
+      allow get, list: if isStaff();
+      allow create: if signedIn() && chatReportOk();
+      allow update: if isMod() && logged() && changed().hasOnly(['status', 'by2', 'upd'])
+        && request.resource.data.status in ['new', 'done'] && request.resource.data.by2 == request.auth.uid;
+      allow delete: if false;
+    }
+    function chatReportOk() {
+      let d = request.resource.data;
+      let c = get(at('chats', d.cid));
+      let msg = get(/databases/$(database)/documents/chats/$(d.cid)/msgs/$(d.mid));
+      return onlyKeys(['by', 'about', 'cid', 'mid', 'x', 'at', 'status']) && d.by == request.auth.uid
+        && d.at == request.time && d.status == 'new' && str(d.mid, 40) && d.x is string
+        && c != null && request.auth.uid in c.data.m && d.about in c.data.m && d.about != request.auth.uid
+        && msg != null && msg.data.by == d.about && msg.data.x == d.x;
+    }
+
+    // ================================================================ TRADE (server-recorded items only)
+    // items/{iid} = {owner, kind: 'gold' | 'dia' | 'premium', ref, n, lock, at, src, g}
+    //   gold/dia: moved from the save into the server (max 200 000 gold and 1 000 diamonds a day per account);
+    //   premium: a Premium Shop purchase made tradeable (id 'g_' + its grant id, once).
+    // trades/{tid} = {a, b, ia, ib, okA, okB, v, st, at, up}: friends only, at most 3 items a side, both confirm,
+    //   then one batch moves every item and closes the trade (st 'done'); nothing moves otherwise.
+    function itemAt(id) { return /databases/$(database)/documents/items/$(id); }
+    function tradeAt(id) { return /databases/$(database)/documents/trades/$(id); }
+    function mySide(t) { return t.a == request.auth.uid ? t.ia : t.ib; }
+    match /items/{iid} {
+      allow get: if signedIn() && (resource == null || resource.data.owner == request.auth.uid
+        || resource.data.get('g', '') == request.auth.uid || isStaff()
+        || (resource.data.lock != null && request.auth.uid in [get(tradeAt(resource.data.lock)).data.a, get(tradeAt(resource.data.lock)).data.b]));
+      allow list: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && itemNew(iid);
+      allow update: if signedIn() && (itemLock(iid) || itemUnlock(iid) || itemMove(iid));
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid && resource.data.lock == null && resource.data.kind in ['gold', 'dia'];
+    }
+    function itemNew(iid) {
+      let d = request.resource.data;
+      return onlyKeys(['owner', 'kind', 'ref', 'n', 'lock', 'at', 'src', 'g']) && d.owner == request.auth.uid && d.lock == null && d.at == request.time
+        && ((d.kind in ['gold', 'dia'] && iid.matches('^D[A-Za-z0-9]{8,30}$') && d.ref == '' && d.src == 'dep' && d.g == '' && depoAdds(d))
+          || (d.kind == 'premium' && iid.matches('^g_[A-Za-z0-9-]{4,40}$') && d.n == 1 && d.src == 'shop' && d.g == request.auth.uid && premOk(iid, d)));
+    }
+    function premOk(iid, d) {
+      let g = get(at('shop_grants', iid.split('_')[1]));
+      return g != null && g.data.uid == request.auth.uid && g.data.get('revoked', false) != true && d.ref == g.data.sku;
+    }
+    function depoAdds(d) {
+      let b = get(at('depo', request.auth.uid));
+      let a = getAfter(at('depo', request.auth.uid));
+      let same = b != null && b.data.day == wibDay();
+      return d.n is int && d.n > 0 && a != null && a.data.t == request.time
+        && (d.kind == 'gold' ? (a.data.g == (same ? b.data.g : 0) + d.n && a.data.d == (same ? b.data.d : 0))
+                             : (a.data.d == (same ? b.data.d : 0) + d.n && a.data.g == (same ? b.data.g : 0)));
+    }
+    match /depo/{u} {
+      allow get: if mine(u);
+      allow create: if mine(u) && depoOk(null);
+      allow update: if mine(u) && depoOk(resource.data);
+      allow delete: if false;
+    }
+    function depoOk(old) {
+      let d = request.resource.data;
+      return onlyKeys(['t', 'day', 'g', 'd']) && d.t == request.time && d.day == wibDay()
+        && nat(d.g, 200000) && nat(d.d, 1000) && (old == null || request.time.toMillis() - old.t.toMillis() >= 3000);
+    }
+    function itemLock(iid) {
+      let o = resource.data;
+      let t = getAfter(tradeAt(request.resource.data.lock));
+      return o.owner == request.auth.uid && o.lock == null && changed().hasOnly(['lock']) && request.resource.data.lock is string
+        && t != null && t.data.st == 'open' && iid in mySide(t.data);
+    }
+    function itemUnlock(iid) {
+      let o = resource.data;
+      let t = getAfter(tradeAt(o.lock));
+      return o.owner == request.auth.uid && o.lock != null && changed().hasOnly(['lock']) && request.resource.data.lock == null
+        && (t == null || t.data.st != 'open' || !(iid in mySide(t.data)) || request.time.toMillis() - t.data.up.toMillis() > 1800000);
+    }
+    // Moves only inside the batch that closes its trade: 'done' with up == request.time can only be written by
+    // tradeDone (open trade, both confirmed, every listed item moved), and the item lists cannot change in that write.
+    function itemMove(iid) {
+      let o = resource.data;
+      let d = request.resource.data;
+      let a = getAfter(tradeAt(o.lock));
+      return o.lock != null && changed().hasOnly(['owner', 'lock']) && d.lock == null
+        && a != null && a.data.st == 'done' && a.data.up == request.time
+        && request.auth.uid in [a.data.a, a.data.b]
+        && ((o.owner == a.data.a && iid in a.data.ia && d.owner == a.data.b)
+          || (o.owner == a.data.b && iid in a.data.ib && d.owner == a.data.a));
+    }
+    match /trades/{tid} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in [resource.data.a, resource.data.b]);
+      allow list: if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+      allow create: if signedIn() && tid.matches('^T[A-Za-z0-9]{8,30}$') && tradeNew();
+      allow update: if signedIn() && request.auth.uid in [resource.data.a, resource.data.b] && resource.data.st == 'open'
+        && (tradeEdit() || tradeConfirm() || tradeCancel() || tradeDone());
+      allow delete: if false;
+    }
+    function sideOk(l) { return l is list && l.size() <= 3; }
+    function tradeNew() {
+      let d = request.resource.data;
+      return onlyKeys(['a', 'b', 'ia', 'ib', 'okA', 'okB', 'v', 'st', 'at', 'up']) && d.a == request.auth.uid && d.b is string && d.b != d.a
+        && sideOk(d.ia) && d.ib == [] && d.okA == false && d.okB == false && d.v == 1 && d.st == 'open'
+        && d.at == request.time && d.up == request.time && areFriends(d.a, d.b);
+    }
+    function tradeEdit() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let mine = request.auth.uid == o.a ? 'ia' : 'ib';
+      return changed().hasOnly([mine, 'v', 'okA', 'okB', 'up']) && sideOk(d[mine]) && d.v == o.v + 1
+        && d.okA == false && d.okB == false && d.up == request.time;
+    }
+    function tradeConfirm() {
+      let mine = request.auth.uid == resource.data.a ? 'okA' : 'okB';
+      return changed().hasOnly([mine, 'up']) && request.resource.data[mine] == true && request.resource.data.up == request.time;
+    }
+    function tradeCancel() {
+      return changed().hasOnly(['st', 'up']) && request.resource.data.st == 'cancel' && request.resource.data.up == request.time;
+    }
+    function moved(l, i, to) {
+      let it = l.size() > i ? getAfter(itemAt(l[i])) : null;
+      return l.size() <= i || (it != null && it.data.owner == to && it.data.lock == null);
+    }
+    function tradeDone() {
+      let o = resource.data;
+      return changed().hasOnly(['st', 'up']) && request.resource.data.st == 'done' && request.resource.data.up == request.time
+        && o.okA == true && o.okB == true && (o.ia.size() + o.ib.size()) > 0
+        && moved(o.ia, 0, o.b) && moved(o.ia, 1, o.b) && moved(o.ia, 2, o.b)
+        && moved(o.ib, 0, o.a) && moved(o.ib, 1, o.a) && moved(o.ib, 2, o.a);
+    }
+
+    // ================================================================ EASTER EGG (THE TRUTH BEHIND THE LAST DRAGON)
+    // A roll is a document write. Its outcome is decided by the server clock of that write (to the
+    // microsecond) hashed with a value only these rules know, so the game cannot pick a winning roll.
+    // Chance per roll: 168 / 16^6 = 0.0010014 %. One roll per minute, 40 per day (WIB), the find can be
+    // claimed once per account and never again (no farming).
+    match /egg_rolls/{u} {
+      allow get: if mine(u) || isStaff();
+      allow list: if isStaff();
+      allow create: if mine(u) && !banned() && rollOk(null);
+      allow update: if mine(u) && !banned() && rollOk(resource.data);
+      allow delete: if false;
+    }
+    function wibDay() { return math.floor((request.time.toMillis() + 25200000) / 86400000.0); }
+    function rollOk(old) {
+      let d = request.resource.data;
+      return onlyKeys(['n', 'at', 'day', 'dn', 'st', 'v'])
+        && d.at == request.time && d.day == wibDay() && d.v == 1 && d.st is int
+        && (old == null
+          ? (d.n == 1 && d.dn == 1)
+          : (d.n == old.n + 1 && request.time.toMillis() - old.at.toMillis() >= 60000
+             && (old.day == d.day ? (d.dn == old.dn + 1 && d.dn <= 40) : d.dn == 1)));
+    }
+    function eggWin(u, n, t) {
+      return hashing.sha256('ds-egg-7Qm2vX9kLr4T|' + u + '|' + string(n) + '|' + string(t.toMillis()) + '|' + string(t.nanos()))
+        .toHexString().lower().matches('^0000(0[0-9a-f]|[1-9][0-9a-f]|a[0-7]).*');
+    }
+    match /egg_finds/{u} {
+      allow get, list: if true;
+      allow create: if mine(u) && findOk(u);
+      allow update, delete: if false;
+    }
+    function findOk(u) {
+      let r = get(at('egg_rolls', u));
+      let d = request.resource.data;
+      return r != null && onlyKeys(['n', 'roll', 'name', 'ch', 'at'])
+        && d.n == r.data.n && d.roll == r.data.at && d.at == request.time
+        && request.time.toMillis() - r.data.at.toMillis() < 600000
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 24 && d.ch in ['sam', 'sya']
+        && eggWin(u, r.data.n, r.data.at);
+    }
+    // The very first witness in the world (written once).
+    match /egg_meta/{id} {
+      allow get, list: if true;
+      allow create: if signedIn() && id == 'first' && onlyKeys(['uid', 'name', 'at'])
+        && request.resource.data.uid == request.auth.uid && str(request.resource.data.name, 24)
+        && request.resource.data.at == request.time && existsAfter(at('egg_finds', request.auth.uid));
+      allow update, delete: if false;
+    }
+  }
+}
