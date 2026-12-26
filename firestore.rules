@@ -24,8 +24,11 @@ service cloud.firestore {
     function isOwner() { return signedIn() && request.auth.uid == ownerUid(); }
     function at(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
 
+    // get() on a document that does not exist is an evaluation error in current rules engines, not null.
+    // Where a missing document is a normal case, ask exists() first.
+    function find(p) { return exists(p) ? get(p) : null; }
     function roleOf() {
-      let r = get(at('roles', request.auth.uid));
+      let r = find(at('roles', request.auth.uid));
       return r == null ? '' : r.data.role;
     }
     function legacyAdmin() { return exists(at('shop_admins', request.auth.uid)); }
@@ -117,7 +120,15 @@ service cloud.firestore {
         && d.wk is string && d.mo is string
         && d.updatedAt == request.time
         && (isStaff() ? staffRow(d) : playerRow(d))
-        && (old == null || paced(old, d));
+        && (old == null ? firstRow(d) : paced(old, d));
+    }
+    // The first row of an account may carry a lot of offline progress, so it is compared with its own play
+    // time (minutes): every score grows together with it. The base values leave room for old saves and gifts.
+    function firstRow(d) {
+      return d.play <= 1000000
+        && d.lvl <= 300 + d.play * 3 && d.boss <= 1000 + d.play * 6
+        && d.pvpW <= 500 + d.play * 3 && d.pvpL <= 500 + d.play * 3
+        && d.wkPts <= 5000000 + d.play * 60000 && d.moPts <= 5000000 + d.play * 60000;
     }
     function staffRow(d) {
       return d.lvl == 0 && d.boss == 0 && d.surv == 0 && d.pvpW == 0 && d.pvpL == 0 && d.pvp == 0
@@ -171,7 +182,7 @@ service cloud.firestore {
     }
     // Price: the admin's override in shop_items, otherwise the tier price. An item switched off cannot be ordered.
     function pxPrice(sku, tier) {
-      let o = get(at('shop_items', sku));
+      let o = find(at('shop_items', sku));
       return o == null ? (tier == 'epic' ? 15000 : 8000)
         : ((o.data.get('off', false) == true || o.data.get('del', false) == true) ? -1
           : (o.data.get('price', null) is int ? o.data.price : (tier == 'epic' ? 15000 : 8000)));
@@ -549,7 +560,7 @@ service cloud.firestore {
       return g != null && g.data.uid == request.auth.uid && g.data.get('revoked', false) != true && d.ref == g.data.sku;
     }
     function depoAdds(d) {
-      let b = get(at('depo', request.auth.uid));
+      let b = find(at('depo', request.auth.uid));
       let a = getAfter(at('depo', request.auth.uid));
       let same = b != null && b.data.day == wibDay();
       return d.n is int && d.n > 0 && a != null && a.data.t == request.time
@@ -575,7 +586,7 @@ service cloud.firestore {
     }
     function itemUnlock(iid) {
       let o = resource.data;
-      let t = getAfter(tradeAt(o.lock));
+      let t = existsAfter(tradeAt(o.lock)) ? getAfter(tradeAt(o.lock)) : null;
       return o.owner == request.auth.uid && o.lock != null && changed().hasOnly(['lock']) && request.resource.data.lock == null
         && (t == null || t.data.st != 'open' || !(iid in mySide(t.data)) || request.time.toMillis() - t.data.up.toMillis() > 1800000);
     }

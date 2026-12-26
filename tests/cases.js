@@ -138,6 +138,10 @@ add('player cannot list presence', 'P1', { list: { path: 'presence', where: [['t
 // ------------------------------------------------------------------ leaderboard
 add('publish own row (merge, normal growth)', 'P1', { ops: [{ set: 'board/$P1', merge: true, data: row({ name: 'Nick', lvl: 21, boss: 6, wkPts: 9000, moPts: 13000, play: 130 }) }] }, true);
 add('first row of a new player', 'P3', { ops: [{ set: 'board/$P3', merge: true, data: row({ name: 'Three' }) }] }, true);
+add('first row with long offline progress', 'P3', { ops: [{ set: 'board/$P3', merge: true, data: row({ name: 'Three', lvl: 640, boss: 2100, play: 5200, ach: 160, wkPts: 9000000, moPts: 41000000 }) }] }, true);
+add('forged first row: top level without play time', 'P3', { ops: [{ set: 'board/$P3', merge: true, data: row({ name: 'Three', lvl: 1000, play: 1 }) }] }, false);
+add('forged first row: billions of points', 'P3', { ops: [{ set: 'board/$P3', merge: true, data: row({ name: 'Three', wkPts: 1900000000 }) }] }, false);
+add('forged first row: impossible play time', 'P3', { ops: [{ set: 'board/$P3', merge: true, data: row({ name: 'Three', play: 90000000, lvl: 1000 }) }] }, false);
 add('level jump of 500 is refused', 'P1', { ops: [{ set: 'board/$P1', merge: true, data: row({ name: 'Nick', lvl: 520 }) }] }, false);
 add('rating must follow wins and losses', 'P1', { ops: [{ set: 'board/$P1', merge: true, data: row({ name: 'Nick', pvp: 3000 }) }] }, false);
 add('weekly points jump of 50 million is refused', 'P1', { ops: [{ set: 'board/$P1', merge: true, data: row({ name: 'Nick', wkPts: 50000000 }) }] }, false);
@@ -373,6 +377,8 @@ const dep = (who, id, kind, n, g, d) => [{ set: 'items/' + id, data: { owner: '$
 add('move gold from the save into the server', 'P1', { ops: dep('P1', 'Dgold000001', 'gold', 5000, 6000, 0) }, true);
 add('move diamonds into the server', 'P1', { ops: dep('P1', 'Ddia0000001', 'dia', 40, 1000, 40) }, true);
 add('daily gold limit (200 000) holds', 'P2', { ops: dep('P2', 'Dgold000002', 'gold', 1, 200001, 0) }, false);
+add('first deposit ever of an account', 'P3', { ops: dep('P3', 'Dgold000031', 'gold', 500, 500, 0) }, true);
+add('first deposit must match its record', 'P3', { ops: dep('P3', 'Dgold000032', 'gold', 500, 5000, 0) }, false);
 add('deposit must match the daily record', 'P1', { ops: dep('P1', 'Dgold000003', 'gold', 5000, 1100, 0) }, false);
 add('deposit without its daily record is refused', 'P1', { ops: [dep('P1', 'Dgold000004', 'gold', 5, 1005, 0)[0]] }, false);
 add('cannot deposit into another account', 'P1', { ops: [{ set: 'items/Dgold000005', data: { owner: '$P2', kind: 'gold', ref: '', n: 5, lock: null, at: SV, src: 'dep', g: '' } }, dep('P1', 'x', 'gold', 5, 1005, 0)[1]] }, false);
