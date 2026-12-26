@@ -2120,7 +2120,7 @@ G.addEventListener('click',go);})();
 
 <script src="js/15-grinding.js?v=e8ceb637"></script>
 <script src="js/16-perf6.js?v=1fa8b274"></script>
-<script src="js/17-offline.js?v=f2d56faa"></script>
+<script src="js/17-offline.js?v=3055d789"></script>
 <script src="js/18-geral-pvp.js?v=b087fa72"></script>
 <script src="js/19-support.js?v=ffbb0672"></script>
 <style id="ds-mega7-css">
@@ -2620,6 +2620,10 @@ html.shortH .dsSup .supChip{min-height:34px;padding:4px 3px}
 .vyhead .ds4tag.vytag{font-size:10px;padding:2px 6px}
 .px-mini{font-size:11px;min-height:32px}
 .dsM.pri{min-height:calc(42 * var(--u))}
+/* small chips keep their look, but a thumb may land up to 7 px above or below them */
+button.m7chip,.donLink{position:relative}
+.dsFoot .cloudchip{position:relative;top:0;left:0}
+button.m7chip::after,.donLink::after,.dsFoot .cloudchip::after{content:"";position:absolute;left:0;right:0;top:-7px;bottom:-7px;background:none;border:0}
 @media (min-width:600px){html.dsNarrow .dsc.tk{display:inline-flex}}
 .m7ski .m7br{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 </style>

@@ -190,7 +190,7 @@ if (window.ACUI && ACUI.open) { const o0 = ACUI.open; ACUI.open = function (view
 try { const st = D.createElement('style'); st.id = 'ds-offline-css';
   st.textContent = '#ui .dsofflk{opacity:.6}#ui .dsofflk:active{transform:none}' +
     '#ui .dsofflk.dsofmid ds-off{top:50%;right:10px;transform:translateY(-50%)}#ui .dsofflk.dsofsm ds-off{top:-9px;right:-5px}' +
-    '#ui .dsofflk ds-off{position:absolute;top:3px;right:3px;z-index:3;display:block;padding:3px 5px 2px;font:700 9px/1 var(--f-sans,"Trebuchet MS",sans-serif);letter-spacing:.1em;color:#1a0d05;background:#e6b65c;border:1px solid #fff1c9;border-radius:3px;pointer-events:none;text-transform:none;white-space:nowrap}';
+    '#ui .dsofflk ds-off{position:absolute;top:3px;right:3px;z-index:3;display:block;padding:3px 5px 2px;font:700 10px/1 var(--f-sans,"Trebuchet MS",sans-serif);letter-spacing:.1em;color:#1a0d05;background:#e6b65c;border:1px solid #fff1c9;border-radius:3px;pointer-events:none;text-transform:none;white-space:nowrap}';
   D.head.appendChild(st); } catch (e) {}
 
 addEventListener('offline', () => OFF.update());
