@@ -20,8 +20,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const RN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 const U3 = W.U3 = { v: 1, run: null, duel: null, busy: 0 };
 
-const U3_VEYRA_VN = "assets/veyra-vn.webp";
-const U3_LUX_VN = "assets/lux-vn.webp"; const U3_LYRA_VN = "assets/lyra-vn.webp";
+const U3_VEYRA_VN = "assets/veyra-vn.webp?v=e3c71073";
+const U3_LUX_VN = "assets/lux-vn.webp?v=947ced6b"; const U3_LYRA_VN = "assets/lyra-vn.webp?v=0ee5b387";
 /* ---------- Babak Ketiga: scenes (Indonesian, like the rest of the story) ---------- */
 const MEM_IN = (n, t) => ['@fade out 500', '@hide all', '@bg black', '@tint sepia', '@music memory', '@fx light', '@fade in 800', '@title Kenangan ' + n + '|' + t];
 const MEM_OUT = ['@fade out 700', '@hide all', '@tint none', '@fx none', '@fade in 400'];
@@ -483,12 +483,13 @@ function addSheet(id, n, w, h, make, map) { for (let i = 0; i < n; i++) LZ.set(i
 const mkC = (w, h) => { const c = DOC.createElement('canvas'); c.width = w; c.height = h; return c; };
 const cut = (im, sx, sy, w, h) => { const c = mkC(w, h), x = c.getContext('2d'); x.imageSmoothingEnabled = true; try { x.imageSmoothingQuality = 'high'; } catch (e) {} x.drawImage(im, sx, sy, w, h, 0, 0, w, h); return c; };
 const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+const once = f => { let p = null; return () => p || (p = f()); };
 const EXV = { normal: 0, shy: 0, smile: 1, grin: 1, confident: 1, love: 1, closed: 2, calm: 2, sleepy: 2, surprised: 3, confused: 3, fear: 3, angry: 4, hurt: 5, sad: 5, cry: 5, disappointed: 5, happy: 6, laugh: 6, serious: 7 };
 const EXL = { normal: 8, calm: 8, confident: 8, serious: 8, smile: 6, grin: 0, laugh: 0, happy: 9, love: 9, shy: 1, sad: 2, cry: 2, hurt: 2, disappointed: 2, angry: 3, surprised: 4, fear: 4, sleepy: 5, closed: 5, confused: 7 };
-loadImg(U3_VEYRA_VN).then(im => addSheet('veyra', 8, 171, 142, i => cut(im, i * 171, 0, 171, 142), EXV)).catch(e => console.warn('[U3] veyra portraits', e));
+X.STORYART.add(once(() => loadImg(U3_VEYRA_VN).then(im => addSheet('veyra', 8, 171, 142, i => cut(im, i * 171, 0, 171, 142), EXV)).catch(e => console.warn('[U3] veyra portraits', e))));
 /* Lyra in the story: the 8-expression sheet the user sent (her chibi atlas stays for the companion and tutorial) */
 const EXL2 = { normal: 0, smile: 1, calm: 1, shy: 1, love: 1, sleepy: 1, closed: 1, grin: 2, confident: 2, surprised: 3, fear: 3, angry: 4, sad: 5, cry: 5, hurt: 5, confused: 5, happy: 6, laugh: 6, serious: 7, disappointed: 7 };
-loadImg(U3_LYRA_VN).then(im => addSheet('lyra', 8, 256, 213, i => cut(im, i * 256, 0, 256, 213), EXL2)).catch(e => console.warn('[U3] lyra portraits', e));
+X.STORYART.add(once(() => loadImg(U3_LYRA_VN).then(im => addSheet('lyra', 8, 256, 213, i => cut(im, i * 256, 0, 256, 213), EXL2)).catch(e => console.warn('[U3] lyra portraits', e))));
 function luxPlaceholder() { const w = 171, h = 188, c = mkC(w, h), x = c.getContext('2d');
   const body = () => { x.beginPath(); x.ellipse(86, 64, 26, 30, 0, 0, Math.PI * 2); x.moveTo(72, 90); x.lineTo(100, 90); x.lineTo(108, 106); x.quadraticCurveTo(158, 114, 166, 188); x.lineTo(6, 188); x.quadraticCurveTo(14, 114, 64, 106); x.closePath(); };
   x.save(); x.shadowColor = 'rgba(90,168,255,.95)'; x.shadowBlur = 10; const g = x.createLinearGradient(0, 20, 0, h); g.addColorStop(0, '#1e2c56'); g.addColorStop(1, '#090f22'); x.fillStyle = g; body(); x.fill(); x.restore();
@@ -499,7 +500,7 @@ function luxPlaceholder() { const w = 171, h = 188, c = mkC(w, h), x = c.getCont
 { const map = {}; for (const k of Object.keys(EXL)) map[k] = 0; addSheet('lux', 1, 171, 188, luxPlaceholder, map); }
 /* Lux in the story: the 8-expression sheet the owner sent (2026-12-12). The hooded placeholder above only shows until it is decoded, or if it fails. */
 const EXLUX = { normal: 0, serious: 0, calm: 2, smile: 1, confident: 2, closed: 1, sleepy: 5, grin: 6, happy: 6, laugh: 6, surprised: 3, fear: 3, confused: 3, angry: 4, hurt: 4, sad: 5, cry: 5, disappointed: 5, shy: 7, love: 7 };
-loadImg(U3_LUX_VN).then(im => addSheet('lux', 8, 256, 213, i => cut(im, i * 256, 0, 256, 213), EXLUX)).catch(e => console.warn('[U3] lux portraits', e));
+X.STORYART.add(once(() => loadImg(U3_LUX_VN).then(im => addSheet('lux', 8, 256, 213, i => cut(im, i * 256, 0, 256, 213), EXLUX)).catch(e => console.warn('[U3] lux portraits', e))));
 
 /* a 16x16 menu icon: a crimson chain link with a blue spark */
 const ICON = (() => { const c = mkC(16, 16), x = c.getContext('2d'), P = (col, pts) => { x.fillStyle = col; for (const [a, b, w2, h2] of pts) x.fillRect(a, b, w2 || 1, h2 || 1); };

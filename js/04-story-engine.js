@@ -657,7 +657,17 @@ function exFrame(id, ex) {
   const cap = EXSHEET.cap | 0; if (cap) while (EXSHEET.cache.size > cap) EXSHEET.cache.delete(EXSHEET.cache.keys().next().value);
   return c;
 }
-EXSHEET.load = () => { if (!EXSHEET.src || EXSHEET.busy) return; EXSHEET.busy = 1; const im = new Image(); im.onload = () => { EXSHEET.img = im; EXSHEET.ok = true; PCACHE.clear(); try { if (VN.active) for (const k of ['L', 'R']) VN.draw(k); } catch (e) {} }; im.onerror = () => { EXSHEET.busy = 0; console.warn('[STORY] expression sheet failed to load, using the drawn portraits'); }; im.src = EXSHEET.src; }; setTimeout(() => EXSHEET.load(), 2500);
+EXSHEET.load = () => EXSHEET.wait || (EXSHEET.wait = !EXSHEET.src ? Promise.resolve() : new Promise(res => { EXSHEET.busy = 1; const im = new Image();
+  im.onload = () => { EXSHEET.img = im; EXSHEET.ok = true; PCACHE.clear(); try { if (VN.active) for (const k of ['L', 'R']) VN.draw(k); } catch (e) {} res(); };
+  im.onerror = () => { EXSHEET.busy = 0; EXSHEET.wait = null; console.warn('[STORY] expression sheet failed to load, using the drawn portraits'); res(); };
+  im.src = EXSHEET.src; }));
+/* Story pictures (faces and portraits, about 1.7 MB) are not needed to reach the menu or to play a level. They are fetched by the first scene,
+   which waits for them behind its black opening for a moment, or quietly once the menu has been up for a while. */
+const STORYART = { jobs: [() => EXSHEET.load()], add(f) { this.jobs.push(f); },
+  load() { return Promise.all(this.jobs.map(f => { try { return Promise.resolve(f()).catch(() => {}); } catch (e) { return null; } })); },
+  ready(ms) { return Promise.race([this.load(), sleepMs(ms)]); } };
+(function quiet() { const menu = typeof G !== 'undefined' && G.state === 'title' && window.BOOTX && BOOTX.started; if (!menu) return void setTimeout(quiet, 2000);
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => STORYART.load()), 4000); })();
 
 /* =====================================================================
    AUTOMATIC EXPRESSION
@@ -884,7 +894,7 @@ const VN = {
     this.prevMusic = AU.want; this.prevState = prevState; this.inLevel = inLevel;
     IN.clear(); UI.touchVis();
     this.lastProg = performance.now();
-    try { this.open(); root.style.setProperty('--zm', '1'); this.burst = []; await this.run(lines); }
+    try { this.open(); root.style.setProperty('--zm', '1'); this.burst = []; await STORYART.ready(2500); await this.run(lines); }
     catch (e) { console.error('[STORY] scene', id, e); }
     finally {
       try { S().seen[id] = 1; } catch (e) {} try { saveGame(); } catch (e) {}
@@ -1039,7 +1049,7 @@ const VN = {
       requestAnimationFrame(step);
     });
   },
-  waitTap(autoMs) { return new Promise(res => { let t = 0; this.wantNext = () => { clearTimeout(t); this.wantNext = null; res(); }; if (autoMs) t = setTimeout(() => { if (this.wantNext) this.wantNext(); }, autoMs); }); },
+  waitTap(autoMs) { if (this.skipping) return Promise.resolve(); return new Promise(res => { let t = 0; this.wantNext = () => { clearTimeout(t); this.wantNext = null; res(); }; if (autoMs) t = setTimeout(() => { if (this.wantNext) this.wantNext(); }, autoMs); }); },
   wait(ms, tappable) { return new Promise(res => { const t = setTimeout(() => { this.wantNext = null; res(); }, this.skipping ? 0 : ms); if (tappable) this.wantNext = () => { clearTimeout(t); this.wantNext = null; res(); }; }); },
   choose(list) {
     return new Promise(res => {
@@ -1274,7 +1284,7 @@ UI.P.map = function () { if (!G.lvl && AU.want === 'camp') AU.music('title'); };
 
 window.DBG && Object.assign(window.DBG, { STORY, VN, BARK, STORY_S: S, frameOf });
 /* REBIRTH hook: internals exported for the saga module */
-window.STORYX={};for(const q of [['VN',()=>VN],['BARK',()=>BARK],['S',()=>S],['D',()=>D],['charOf',()=>charOf],['frameOf',()=>frameOf],['portraitURL2',()=>portraitURL2],['HDMON',()=>HDMON],['PCACHE',()=>PCACHE],['EXSHEET',()=>EXSHEET],['EMO',()=>EMO],['EXS',()=>EXS],['SFX',()=>SFX],['AMB',()=>AMB],['tt',()=>tt],['R',()=>R],['MW',()=>MW],['MH',()=>MH],['PW',()=>PW],['PH',()=>PH],['paintHuman',()=>paintHuman],['paintDragon',()=>paintDragon],['paintDragonHD',()=>paintDragonHD],['mEye',()=>mEye],['mTeeth',()=>mTeeth],['K',()=>K],['hearts',()=>hearts],['BOSS_SONG',()=>BOSS_SONG],['root',()=>root]]){try{window.STORYX[q[0]]=q[1]()}catch(e){}};
+window.STORYX={};for(const q of [['STORYART',()=>STORYART],['VN',()=>VN],['BARK',()=>BARK],['S',()=>S],['D',()=>D],['charOf',()=>charOf],['frameOf',()=>frameOf],['portraitURL2',()=>portraitURL2],['HDMON',()=>HDMON],['PCACHE',()=>PCACHE],['EXSHEET',()=>EXSHEET],['EMO',()=>EMO],['EXS',()=>EXS],['SFX',()=>SFX],['AMB',()=>AMB],['tt',()=>tt],['R',()=>R],['MW',()=>MW],['MH',()=>MH],['PW',()=>PW],['PH',()=>PH],['paintHuman',()=>paintHuman],['paintDragon',()=>paintDragon],['paintDragonHD',()=>paintDragonHD],['mEye',()=>mEye],['mTeeth',()=>mTeeth],['K',()=>K],['hearts',()=>hearts],['BOSS_SONG',()=>BOSS_SONG],['root',()=>root]]){try{window.STORYX[q[0]]=q[1]()}catch(e){}};
 console.log('[STORY] The Last Tear loaded:', Object.keys(D.scenes).length, 'scenes');
 })();
 

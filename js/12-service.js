@@ -1,1 +1,4 @@
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){const b=location.pathname.indexOf('/dragon-slayer/')===0?'/dragon-slayer/':location.pathname.replace(/[^/]*$/,'');navigator.serviceWorker.register(b+'service-worker.js',{scope:b}).then(r=>{window.DS_SWREG=r}).catch(e=>console.warn('[SW] register',e))}
+/* service worker: keeps the game on the phone so it opens without internet (see service-worker.js) */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){const b=location.pathname.indexOf('/dragon-slayer/')===0?'/dragon-slayer/':location.pathname.replace(/[^/]*$/,'');navigator.serviceWorker.register(b+'service-worker.js',{scope:b}).then(r=>{window.DS_SWREG=r}).catch(e=>console.warn('[SW] register',e));
+/* story and shop pictures are stored a while after the game has started, never on a slow or metered connection */
+(function later(){if(!(window.BOOTX&&BOOTX.started))return void setTimeout(later,3000);const n=navigator.connection||{};if(n.saveData||/2g/.test(n.effectiveType||''))return;setTimeout(()=>navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage({t:'art'})}).catch(()=>{}),15000)})()}

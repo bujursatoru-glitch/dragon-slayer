@@ -134,8 +134,8 @@ VY.art = function () { if (VY.artOK) return true; if (typeof SPR === 'undefined'
   VY.artOK = 1; return true; };
 { const tryArt = () => { if (!VY.art()) setTimeout(tryArt, 80); }; tryArt(); }
 /* the owner's key art, cut out (208x220 card, 96x96 face, WebP) */
-VY.CARD = 'assets/veyra-card.webp';
-VY.FACE = 'assets/veyra-face.webp';
+VY.CARD = 'assets/veyra-card.webp?v=3f0cf348';
+VY.FACE = 'assets/veyra-face.webp?v=18993277';
 try { HDART.veyra = VY.CARD; } catch (e) {}
 
 /* preview sheet for checking the look (debug): VY.preview(['idle','walk'], 6) */

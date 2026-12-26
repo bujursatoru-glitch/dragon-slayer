@@ -346,7 +346,7 @@ const ANIMS = {
 ANIMS.special = ANIMS.quick;
 DS4.GERAL_ANIMS = ANIMS;
 /* Geral's HD art: the picture the owner supplied (cut out, 208x220, lossless WebP, 11 KB) */
-const GERAL_HD = 'assets/geral.webp';
+const GERAL_HD = 'assets/geral.webp?v=38de0846';
 HERO.geral = { name: 'GERAL', rig: geralRig, anims: ANIMS, hp: 104, mp: 64, atk: 10, spd: 2.3, walk: 1.05, jump: 6.05, crit: .12, w: 9, h: 23,
   combo: ['l1', 'l2', 'l3', 'l4', 'l5'], air: ['a1', 'a2', 'a3'], col: '#3fc8b4', col2: '#ffb347', special: 'Quick Punch', ult: 'Thousand Wave Fist',
   tag: 'Bare-knuckle brawler. Fastest feet, shortest reach.', stats: [7, 4, 9, 8], hd: GERAL_HD, brawler: 1 };

@@ -113,7 +113,7 @@ function exTick() { let X = null; try { X = window.STORYX && STORYX.EXSHEET; } c
   if (X.cap) while (X.cache && X.cache.size > X.cap) X.cache.delete(X.cache.keys().next().value);
   const low = q <= 0 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
   let vn = false; try { vn = !!(STORYX.VN && STORYX.VN.active); } catch (e) {}
-  if (low && X.ok && X.img && G.state === 'play' && !vn) { if (++P.exIdle >= 3) { const im = X.img; X.img = null; X.ok = false; X.rel = true; X.busy = 0; try { im.onload = im.onerror = null; im.src = ''; } catch (e) {} P.exFree++; P.exIdle = 0; } }
+  if (low && X.ok && X.img && G.state === 'play' && !vn) { if (++P.exIdle >= 3) { const im = X.img; X.img = null; X.ok = false; X.rel = true; X.busy = 0; X.wait = null; try { im.onload = im.onerror = null; im.src = ''; } catch (e) {} P.exFree++; P.exIdle = 0; } }
   else P.exIdle = 0; }
 P.exIdle = 0;
 

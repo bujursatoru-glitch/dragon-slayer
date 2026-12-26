@@ -24,7 +24,7 @@
 if (typeof UI === 'undefined' || !UI.S || typeof UIX === 'undefined') return;
 const D = document;
 const CFG = window.DS_SUPPORT = {
-  qris: 'assets/qris.jpg',
+  qris: 'assets/qris.jpg?v=f297b253',
   crop: { x: 54, y: 148, w: 532, h: 618, W: 640, H: 907 },
   merchant: 'Game', nmid: 'ID1026650229440',
   channel: 'https://whatsapp.com/channel/0029VbEWyrYIt5s0NnX2rz2a',

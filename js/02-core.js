@@ -1,7 +1,6 @@
 'use strict';
-/* ===== LOCALIZATION: one table per language (locales/en.json, locales/id.json, embedded above) ===== */
+/* ===== LOCALIZATION: one table per language (the locale-en and locale-id blocks in index.html) ===== */
 const LOC={en:{},id:{}};for(const l of['en','id']){try{LOC[l]=JSON.parse(document.getElementById('locale-'+l).textContent)}catch(e){}}
-(function(){if(!/^https?:$/.test(location.protocol))return;for(const l of['en','id'])fetch('locales/'+l+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j)Object.assign(LOC[l],j)}).catch(()=>{})})();
 let LANG='en';
 function setLang(l){LANG=(l==='id'||l==='en')?l:'en';document.documentElement.lang=LANG}
 function t(k,v){let s=LOC[LANG][k];if(s==null)s=LOC.en[k];if(s==null)return k;if(v)s=s.replace(/\{(\w+)\}/g,(m,n)=>v[n]!=null?v[n]:m);return s}
@@ -492,10 +491,15 @@ function ringFrames(R,cols){const out=[];for(let f=0;f<6;f++)out.push(pbc(R*2+2,
   for(let y=0;y<R*2+2;y++)for(let x=0;x<R*2+2;x++){const r=Math.hypot(x-c+.5,y-c+.5);if(r<=ro&&r>=ri&&(f<4||dith(x,y,.9-(f-3)*.3)))p.set(x,y,cols[Math.min(cols.length-1,f<2?0:(r>ro-2?1:2))])}}));return out}
 function lightSpr(R){return pbc(R*2,R*2,p=>{for(let y=0;y<R*2;y++)for(let x=0;x<R*2;x++){const r=Math.hypot(x-R+.5,y-R+.5)/R;if(r<1){const a=r<.45?255:r<.62?(dith(x,y,.6)?255:170):r<.8?(dith(x,y,.5)?170:90):(dith(x,y,.5)?90:0);if(a)p.set(x,y,(a<<24|0xffffff)>>>0)}}})}
 function tint(cv,col){const c=mkCanvas(cv.width,cv.height),x=ctx2d(c);x.drawImage(cv,0,0);x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,c.width,c.height);c.ax=cv.ax;c.ay=cv.ay;return c}
+const ARCS={h:[22,25,165,8],h2:[22,150,290,8],v:[27,20,215,9],up:[28,-10,200,9],big:[32,-30,230,11],sm:[15,30,160,6]},LAZY=[];
+/* a property that is painted on first use and then behaves like a normal one */
+function lazyArt(o,k,make){const fix=v=>Object.defineProperty(o,k,{value:v,writable:true,configurable:true,enumerable:true});Object.defineProperty(o,k,{configurable:true,enumerable:true,get(){const v=make();fix(v);return v},set:fix});LAZY.push([o,k])}
+function fxWarm(){const ric=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>6}),60));const go=d=>{do{const e=LAZY.shift();if(!e)return;e[0][e[1]]}while(d.timeRemaining()>5);ric(go)};ric(go)}
 function bakeFx(){
   const H=hex;
   const AP={sam:[H('#fff0f0'),H('#ff5a6a'),H('#c8102e')],sya:[H('#ffffff'),H('#d8a8ff'),H('#8a3ae0')],shadow:[H('#ffffff'),H('#c58cff'),H('#6a3ac8')],enemy:[H('#ffffff'),H('#e8e0d0'),H('#9a8a8a')],fire:[H('#fff6c0'),H('#ffa030'),H('#d83a18')],dark:[H('#ffd0e0'),H('#e03a6a'),H('#6a1a48')],ice:[H('#ffffff'),H('#a8ecff'),H('#4a9ad8')],gold:[H('#ffffff'),H('#ffe27a'),H('#e89a2a')]};
-  SPR.arc={};for(const k in AP)SPR.arc[k]={h:arcFrames(22,25,165,8,AP[k]),h2:arcFrames(22,150,290,8,AP[k]).map(c=>c),v:arcFrames(27,20,215,9,AP[k]),up:arcFrames(28,-10,200,9,AP[k]),big:arcFrames(32,-30,230,11,AP[k]),sm:arcFrames(15,30,160,6,AP[k])};
+  /* the slash crescents are the slowest effect to paint and most fights use a few of them: each is painted when first asked for, or while the menu is idle (fxWarm) */
+  SPR.arc={};for(const k in AP){const o=SPR.arc[k]={};for(const n in ARCS)lazyArt(o,n,()=>arcFrames(...ARCS[n],AP[k]))}
   SPR.ring={white:ringFrames(18,[H('#ffffff'),H('#fff0b0'),H('#ffc050')]),fire:ringFrames(22,[H('#fff6c0'),H('#ffa030'),H('#d83a18')]),ice:ringFrames(18,[H('#ffffff'),H('#a8ecff'),H('#4a9ad8')]),dark:ringFrames(18,[H('#ffd0e0'),H('#c58cff'),H('#6a3ac8')]),big:ringFrames(40,[H('#fff6c0'),H('#ffa030'),H('#d83a18')])};
   SPR.light={s:lightSpr(22),m:lightSpr(40),l:lightSpr(64),xl:lightSpr(96)};
   SPR.glow={};for(const[k,c]of Object.entries({fire:'#ff8a30',blue:'#4aa8ff',gold:'#ffd060',violet:'#a060ff',ice:'#8ae8ff',red:'#ff3a4a',green:'#6aff8a',white:'#ffffff'}))SPR.glow[k]={s:tint(SPR.light.s,c),m:tint(SPR.light.m,c),l:tint(SPR.light.l,c)};
@@ -1763,7 +1767,7 @@ function tick(){IN.poll();hpWatch();const prev=G.state;
    Intervals close to whole 60 Hz frames are snapped to them; 90/120 Hz intervals are left as they are. Weak phones catch up at most 3 steps per frame. */
 function frame(ts){requestAnimationFrame(frame);let dt=ts-lastT;lastT=ts;if(dt>200||dt<0)dt=16.667;const sn=Math.round(dt/16.667);if(sn>=1&&sn<=6&&Math.abs(dt-sn*16.667)<2.5)dt=sn*16.667;acc+=dt;let n=0;const mx=(window.PERF6&&PERF6.maxSteps)||4;while(acc>=16.66&&n<mx){tick();acc-=16.667;n++}if(n>=mx)acc=0;render()}
 async function boot(){loadGame();setLang(SAVE.set.lang||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en'));AU.mv=SAVE.set.mus;AU.sv=SAVE.set.sfx;UI.init();UI.applyStatic();resize();UI.show('load');await sleep(20);bakeFx();UI.loadProg(.3);await sleep(0);DRG=bakeDragonPal(DPAL.red);UI.loadProg(.5);await sleep(0);bakeHero('sam');UI.loadProg(.75);await sleep(0);bakeHero('sya');
-  SPR.face={sam:pbc(14,12,p=>{const h=samRig().head;p.bmp(h.bmp,h.pal,0,0)}),sya:pbc(14,12,p=>{const h=syaRig().head;p.bmp(h.bmp,h.pal,0,0)})};UI.loadProg(1);setQuality();G.state='title';UI.show('title');AU.music('title');requestAnimationFrame(frame)}
+  SPR.face={sam:pbc(14,12,p=>{const h=samRig().head;p.bmp(h.bmp,h.pal,0,0)}),sya:pbc(14,12,p=>{const h=syaRig().head;p.bmp(h.bmp,h.pal,0,0)})};UI.loadProg(1);setQuality();G.state='title';UI.show('title');AU.music('title');requestAnimationFrame(frame);setTimeout(fxWarm,3000)}
 
 /* ===== DOM menus, toasts, touch controls ===== */
 const $=s=>document.querySelector(s),UIE=$('#ui'),TCH=$('#touch');

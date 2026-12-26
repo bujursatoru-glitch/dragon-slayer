@@ -1119,7 +1119,7 @@ G.addEventListener('click',go);})();
 <div id="netmon" role="status"></div>
 <div id="rotate" role="dialog" aria-label="Rotate your phone"><div class="rbox"><div class="phone"></div><h2>Rotate your phone</h2><p>SAM &amp; SYA plays best in landscape.</p><button id="portOK">Play in portrait anyway</button></div></div>
 <div id="scan" role="dialog" aria-label="Scan QR code"><video playsinline muted></video><p>Point the camera at your partner’s QR code</p><button id="scanX">Cancel</button></div>
-<script type="application/json" id="locale-en" data-src="locales/en.json">
+<script type="application/json" id="locale-en">
 {
  "menu.play": "Play",
  "menu.mp": "Multiplayer",
@@ -1564,7 +1564,7 @@ G.addEventListener('click',go);})();
  "c.potion": "+{n} POTION"
 }
 </script>
-<script type="application/json" id="locale-id" data-src="locales/id.json">
+<script type="application/json" id="locale-id">
 {
  "menu.play": "Main",
  "menu.mp": "Multipemain",
@@ -2100,29 +2100,29 @@ G.addEventListener('click',go);})();
 }
 </script>
 <!-- key art: SAM, SYA, AURELIA (embedded so the game stays a single file) -->
-<script src="js/01-art.js"></script>
+<script src="js/01-art.js?v=0e948e1f"></script>
 
-<script src="js/02-core.js"></script>
+<script src="js/02-core.js?v=bb294db2"></script>
 <!-- DRAGON SLAYER: THE LAST TEAR | embedded story data -->
-<script src="js/03-story-data.js"></script>
+<script src="js/03-story-data.js?v=3a748235"></script>
 <!-- DRAGON SLAYER: THE LAST TEAR | embedded story engine -->
-<script src="js/04-story-engine.js"></script>
-<script src="js/05-pvp.js"></script>
-<script src="js/06-netcode.js"></script>
-<script src="js/07-world.js"></script>
-<script src="js/08-saga.js"></script>
-<script src="js/09-boot.js"></script>
-<script src="js/10-fullscreen.js"></script>
-<script src="js/11-ui.js"></script>
-<script src="js/12-service.js"></script>
-<script src="js/13-systems.js"></script>
-<script src="js/14-perf5.js"></script>
+<script src="js/04-story-engine.js?v=34c11955"></script>
+<script src="js/05-pvp.js?v=2006d049"></script>
+<script src="js/06-netcode.js?v=c73b69af"></script>
+<script src="js/07-world.js?v=6c310ab9"></script>
+<script src="js/08-saga.js?v=9abf8ea9"></script>
+<script src="js/09-boot.js?v=512aa470"></script>
+<script src="js/10-fullscreen.js?v=39391f1b"></script>
+<script src="js/11-ui.js?v=27074267"></script>
+<script src="js/12-service.js?v=2e434cf8"></script>
+<script src="js/13-systems.js?v=5ffafbef"></script>
+<script src="js/14-perf5.js?v=88c3bae4"></script>
 
-<script src="js/15-grinding.js"></script>
-<script src="js/16-perf6.js"></script>
-<script src="js/17-offline.js"></script>
-<script src="js/18-geral-pvp.js"></script>
-<script src="js/19-support.js"></script>
+<script src="js/15-grinding.js?v=e8ceb637"></script>
+<script src="js/16-perf6.js?v=4565bee2"></script>
+<script src="js/17-offline.js?v=f2d56faa"></script>
+<script src="js/18-geral-pvp.js?v=b087fa72"></script>
+<script src="js/19-support.js?v=ffbb0672"></script>
 <style id="ds-mega7-css">
 /* ===== DRAGON-SLAYER MEGA7 ===== */
 .m7dia{display:inline-block;width:.95em;height:.95em;vertical-align:-.12em;margin-right:3px;background:linear-gradient(135deg,#e8fbff 0,#7ad8ff 35%,#2a78e8 70%,#163c9a 100%);clip-path:polygon(50% 0,100% 38%,50% 100%,0 38%);filter:drop-shadow(0 0 3px rgba(90,190,255,.7))}
@@ -2315,8 +2315,8 @@ html.dsNarrow .waTop{grid-template-columns:1fr}html.dsNarrow .waKpis{grid-templa
 @media (prefers-reduced-motion:reduce){.waBtn.pulse{animation:none}}
 
 </style>
-<script src="js/20-mega7-catalog.js"></script>
-<script src="js/21-mega7.js"></script>
+<script src="js/20-mega7-catalog.js?v=8465ddc5"></script>
+<script src="js/21-mega7.js?v=b3691f63"></script>
 <!-- ===== DS CURRENCY: premium currency icons and balance bar ===== -->
 <style id="ds-currency-css">
 /* ===================== DS CURRENCY | balance bar and icons ===================== */
@@ -2373,9 +2373,9 @@ html.lowfx .dsc .dci::after,.dsT.lowfx .dsc .dci::after{animation:none}
 .dsCur.dscBar button.dsc{font-family:inherit;line-height:1;letter-spacing:normal}
 #dscPop button{font-family:var(--f-text,inherit);letter-spacing:normal;text-transform:none;box-shadow:none;line-height:1.2}
 </style>
-<script src="js/22-currency.js"></script>
+<script src="js/22-currency.js?v=2ff2a7d9"></script>
 <!-- ===== LYRA tutorial guide (sprite atlas 5x2 WebP, CSS, module) ===== -->
-<script type="text/plain" id="lyra-atlas">assets/lyra-atlas.webp</script>
+<script type="text/plain" id="lyra-atlas">assets/lyra-atlas.webp?v=21013a9f</script>
 <style id="lyra-css">
 /* ===================== LYRA | tutorial guide and companion ===================== */
 #lyRoot{--ly-cw:216;--ly-ch:264;--ly-gold:#e6b65c;--ly-ink:#f6efe2;--ly-blue:#5d7cff;font-family:var(--f-text,inherit)}
@@ -2461,8 +2461,8 @@ html.lyDock #ui .dsDock{padding-left:var(--lyds,56px)!important}
 #lyDlg .lyPort i.on{opacity:1}
 #lyDlg.nofx .lyPort i{transition:none}
 </style>
-<script src="js/23-lyra.js"></script>
-<script src="js/24-lyra-companion.js"></script>
+<script src="js/23-lyra.js?v=740c36b5"></script>
+<script src="js/24-lyra-companion.js?v=53110b03"></script>
 <!-- ===== LYRA COMPANION: Lyra in the gameplay (puppet rig, follow, powers) ===== -->
 <style id="lyrac-css">
 /* ===================== LYRA COMPANION | talk bubble above Lyra ===================== */
@@ -2505,9 +2505,9 @@ html.lyDock #ui .dsDock{padding-left:var(--lyds,56px)!important}
 .vyroom{align-items:center;gap:6px}
 @media (max-height:420px){.vyprof .vyart{width:96px;height:102px}}
 </style>
-<script src="js/25-veyra.js"></script>
+<script src="js/25-veyra.js?v=38ae4c7a"></script>
 <!-- ===== MODE OFFLINE & ONLINE: play mode choice, open without internet ===== -->
-<script src="js/26-netmode.js"></script>
+<script src="js/26-netmode.js?v=709f69bf"></script>
 <!-- ===== BABAK KETIGA: Janji di Gerbang Hitam (SAM + Lux & Lyra + Veyra, one story) ===== -->
 <style id="ds-u3-css">
 .u3-hub{border-color:#8a1c2c!important;background:linear-gradient(90deg,rgba(96,12,28,.88),rgba(22,12,34,.88))!important}
@@ -2554,13 +2554,13 @@ html.lyDock #ui .dsDock{padding-left:var(--lyds,56px)!important}
 .dsM.u3m{position:relative}
 .dsM.u3m .u3new{position:absolute;top:5px;right:30px;font-size:10px;line-height:15px;padding:0 6px;letter-spacing:.04em;box-shadow:0 0 8px rgba(255,58,82,.7)}
 </style>
-<script src="js/27-saga3.js"></script>
-<script src="js/28-apk.js"></script>
-<script src="js/29-hdx.js"></script>
-<script src="js/30-staff.js"></script>
-<script src="js/31-friends.js"></script>
-<script src="js/32-trade.js"></script>
-<script src="js/33-warmup.js"></script>
+<script src="js/27-saga3.js?v=8ebf548a"></script>
+<script src="js/28-apk.js?v=67fd5c2a"></script>
+<script src="js/29-hdx.js?v=36cd67fc"></script>
+<script src="js/30-staff.js?v=704e94be"></script>
+<script src="js/31-friends.js?v=3887116e"></script>
+<script src="js/32-trade.js?v=950d4e12"></script>
+<script src="js/33-warmup.js?v=f0308321"></script>
 <style id="ds-fase29-css">
 /* fase2.9: recovery card, buff indicator */
 #ds29rec{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(6,3,5,.82);padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));box-sizing:border-box}
@@ -2579,6 +2579,6 @@ html.shortH #ds29buff i{height:24px;min-width:26px;font-size:8px}
 #ui .dsModes.m29more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22px),rgba(0,0,0,.25));mask-image:linear-gradient(180deg,#000 calc(100% - 22px),rgba(0,0,0,.25))}
 
 </style>
-<script src="js/34-stability.js"></script>
+<script src="js/34-stability.js?v=a6cb1b88"></script>
 </body>
 </html>

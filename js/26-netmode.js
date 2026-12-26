@@ -49,10 +49,11 @@ const NM = W.DSNET = {
     try {
       let reg = await navigator.serviceWorker.getRegistration(base());
       if (!reg) reg = await navigator.serviceWorker.register(base() + 'service-worker.js', { scope: base() });
-      const c = await caches.open('ds-page-copy'); await c.add(new Request(pageURL(), { cache: 'reload' }));
-      for (const f of ['manifest.json', 'ds-icon-192.png', 'ds-apple-touch-icon.png']) await c.add(new Request(base() + f, { cache: 'reload' })).catch(() => {});
-      try { const sw = reg.active || reg.waiting || reg.installing; if (sw) sw.postMessage({ t: 'cachePage', url: pageURL() }); } catch (e) {}
-      await new Promise(r => setTimeout(r, 600)); await this.check();
+      reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('service worker not ready')), 45000))]);
+      /* the service worker stores the page, all code and all pictures, then answers */
+      await new Promise(res => { const S = navigator.serviceWorker, t = setTimeout(done, 60000); function done() { clearTimeout(t); S.removeEventListener('message', on); res(); } function on(e) { if (e.data && e.data.t === 'cached') done(); }
+        S.addEventListener('message', on); reg.active.postMessage({ t: 'cachePage', url: pageURL() }); });
+      await this.check();
       UI.toast(TR('Offline mode', 'Mode offline'), this.ready ? TR('Ready: the game now opens even with no internet.', 'Siap: game sekarang bisa dibuka tanpa internet.') : TR('Saved. Reopen the game once while online to finish.', 'Tersimpan. Buka ulang game sekali saat online untuk menyelesaikan.'));
     } catch (e) { console.warn('[NETMODE] prepare', e); this.why = 'nosw'; UI.toast(TR('Offline mode', 'Mode offline'), TR('service-worker.js was not found next to index.html on the server. Upload it, then try again.', 'File service-worker.js belum ada di server (di folder yang sama dengan index.html). Upload dulu, lalu coba lagi.')); }
     this.busy = false; rer('settings'); },
