@@ -140,7 +140,7 @@ function headerBack(root) {
   const x = D.createElement('button'); x.className = 'ds-x'; x.dataset.a = b.dataset.a; x.setAttribute('aria-label', L('Back', 'Kembali')); x.innerHTML = BACK; bar.insertBefore(x, bar.firstChild);
 }
 let heroT = 0;
-function sizeCls() { try { const h = D.documentElement.classList; h.toggle('dsTiny', VP.h <= 350); h.toggle('dsNarrow', VP.w < 600); } catch (e) {} }
+function sizeCls() { try { const h = D.documentElement.classList; h.toggle('dsTiny', VP.h <= 350); h.toggle('dsNarrow', VP.w < 700); } catch (e) {} }
 addEventListener('resize', () => setTimeout(sizeCls, 60)); addEventListener('orientationchange', () => setTimeout(sizeCls, 260)); D.addEventListener('fullscreenchange', () => setTimeout(sizeCls, 180));
 function enhance(n) {
   D.documentElement.dataset.scr = n || ''; sizeCls();

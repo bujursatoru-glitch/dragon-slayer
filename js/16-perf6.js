@@ -34,7 +34,7 @@ P.detect = function () { const mem = navigator.deviceMemory || 0, cores = naviga
   let touch = false; try { touch = !!(typeof UI !== 'undefined' && UI.isTouch) || matchMedia('(pointer:coarse)').matches; } catch (e) {}
   const b = P.bench || (P.bench = benchmark()); let t;
   if (mem && mem <= 2) t = 'low';                                     /* 3 GB phones report 2 */
-  else if (mem && mem <= 4) t = b < LOWB ? 'low' : 'medium';          /* 4 GB (and 6 GB) phones report 4 */
+  else if (mem && mem <= 4) t = b < LOWB ? 'low' : b >= HIGHB && cores >= 8 ? 'high' : 'medium';   /* 4 GB and 6 GB phones both report 4: only a fast one gets High */
   else if (mem >= 8) t = b >= HIGHB && cores >= 6 ? 'high' : 'medium';
   else t = b < LOWB ? 'low' : (b >= HIGHB && cores >= 8 && !touch ? 'high' : 'medium');   /* memory not reported (iPhone, Firefox) */
   if (t === 'medium' && touch && cores && cores <= 4 && b < MIDB) t = 'low';
@@ -242,7 +242,7 @@ P.bgN = 0; P.vnSkip = 0; P.vnSame = 0; P.hidSkip = 0;
 try { const st = document.createElement('style'); st.id = 'p8vn';
   st.textContent = '#vn:not(.sepia) .vbg{filter:none}#vn:not(.sepia) .vs:not(.dim):not(.morph){filter:none}html.p6q0 #vn .vs canvas{filter:none!important}';
   document.head.appendChild(st); } catch (e) {}
-{ const q0 = window.setQuality; window.setQuality = function () { const r = q0.apply(this, arguments); try { document.documentElement.classList.toggle('p6q0', (SAVE.set.q | 0) === 0); } catch (e) {} return r; }; try { setQuality(); } catch (e) {} }
+{ const q0 = window.setQuality; window.setQuality = function () { const r = q0.apply(this, arguments); try { document.documentElement.classList.toggle('p6q0', (SAVE.set.q | 0) === 0); document.documentElement.classList.toggle('p6q1', (SAVE.set.q | 0) === 1); } catch (e) {} return r; }; try { setQuality(); } catch (e) {} }
 
 P.report = () => ({ tier: P.tier || SAVE.set.p6Tier, info: P.info, preset: RB.presetNow && RB.presetNow(), q: qn(), fps: RB.fps, maxSteps: P.maxSteps, sleepingPerSec: P.dzRate, sfxDropped: P.sfxDrop, cloudHeld: P.cloudHeld, netSkipped: P.netSkip, exFreed: P.exFree, musicFromDisk: window.DS4M && DS4M.fromDisk | 0, ultra: !!SAVE.set.p6Ultra, vnSkipped: P.vnSkip, vnSamePortrait: P.vnSame, hiddenFramesSkipped: P.hidSkip, gov: P.govLast || '', perFrame: P.last });
 console.log('[PERF6] ready', P.label);

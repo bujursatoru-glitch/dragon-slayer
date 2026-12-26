@@ -2113,13 +2113,13 @@ G.addEventListener('click',go);})();
 <script src="js/08-saga.js?v=9abf8ea9"></script>
 <script src="js/09-boot.js?v=512aa470"></script>
 <script src="js/10-fullscreen.js?v=39391f1b"></script>
-<script src="js/11-ui.js?v=27074267"></script>
+<script src="js/11-ui.js?v=d574bd4d"></script>
 <script src="js/12-service.js?v=2e434cf8"></script>
 <script src="js/13-systems.js?v=5ffafbef"></script>
 <script src="js/14-perf5.js?v=88c3bae4"></script>
 
 <script src="js/15-grinding.js?v=e8ceb637"></script>
-<script src="js/16-perf6.js?v=4565bee2"></script>
+<script src="js/16-perf6.js?v=1fa8b274"></script>
 <script src="js/17-offline.js?v=f2d56faa"></script>
 <script src="js/18-geral-pvp.js?v=b087fa72"></script>
 <script src="js/19-support.js?v=ffbb0672"></script>
@@ -2462,7 +2462,7 @@ html.lyDock #ui .dsDock{padding-left:var(--lyds,56px)!important}
 #lyDlg.nofx .lyPort i{transition:none}
 </style>
 <script src="js/23-lyra.js?v=740c36b5"></script>
-<script src="js/24-lyra-companion.js?v=53110b03"></script>
+<script src="js/24-lyra-companion.js?v=8daab0b2"></script>
 <!-- ===== LYRA COMPANION: Lyra in the gameplay (puppet rig, follow, powers) ===== -->
 <style id="lyrac-css">
 /* ===================== LYRA COMPANION | talk bubble above Lyra ===================== */
@@ -2556,7 +2556,7 @@ html.lyDock #ui .dsDock{padding-left:var(--lyds,56px)!important}
 </style>
 <script src="js/27-saga3.js?v=8ebf548a"></script>
 <script src="js/28-apk.js?v=67fd5c2a"></script>
-<script src="js/29-hdx.js?v=36cd67fc"></script>
+<script src="js/29-hdx.js?v=244abb3a"></script>
 <script src="js/30-staff.js?v=704e94be"></script>
 <script src="js/31-friends.js?v=3887116e"></script>
 <script src="js/32-trade.js?v=950d4e12"></script>
@@ -2580,5 +2580,49 @@ html.shortH #ds29buff i{height:24px;min-width:26px;font-size:8px}
 
 </style>
 <script src="js/34-stability.js?v=a6cb1b88"></script>
+<style id="ds30-css">
+/* =====================================================================
+   DRAGON-SLAYER · fase3.0 · cheap menu effects, small screens
+   html.p6q0 = Low, html.p6q1 = Medium (set in js/16-perf6.js)
+   ===================================================================== */
+/* ---------- effects: a filter on something that moves is painted again on every frame, also on strong phones ---------- */
+.dsc .dci{filter:none;box-shadow:0 0 calc(5 * var(--u,1px)) var(--dsc-glow,rgba(255,200,90,.55))}
+html.p6q1 .dsHero .h canvas,html.p6q1 .duo img{filter:drop-shadow(0 2px 0 rgba(0,0,0,.55))}
+html.p6q1 #bootx .bx-hero img{filter:none}
+html.p6q1 .dsFx .emb i:nth-child(n+5),html.p6q1 #bootx .bx-parts i:nth-child(n+7){display:none}
+html.p6q0 .dsWm,html.p6q0 .dsSw,html.p6q0 .dsHero .h canvas,html.p6q0 .dsQb img,html.p6q0 .dsM .mi img,html.p6q0 .dsD .di img,html.p6q0 button img.pi,
+html.p6q0 .duo img,html.p6q0 .m7dia,html.p6q0 .m7shd,html.p6q0 .grade,html.p6q0 .pvw .art,html.p6q0 .wf-i img,html.p6q0 .whatch .egg,html.p6q0 .whatch .rev img,
+html.p6q0 .load.cine .logo.small .l2,html.p6q0 #bootx .bx-hero img,html.p6q0 #lyDlg .lyPort,html.p6q0 .u3ports img{filter:none!important}
+html.p6q0 .dsFx .emb,html.p6q0 #bootx .bx-parts,html.p6q0 .dsc .dci::after,html.p6q0 .m7banart .ray,html.p6q0 .whatch::before{display:none}
+html.p6q0 .dsFx .fog,html.p6q0 #bootx .bx-fog,html.p6q0 #bootx .bx-dragon,html.p6q0 #bootx .bx-hero .ring,html.p6q0 #rbstart .rbs-go,html.p6q0 #bootx .bx-btns button.go,
+html.p6q0 .skdet .ic.leg::after,html.p6q0 .m7art .im.two,html.p6q0 .m7art.r4 .au,html.p6q0 .m7art .sp,html.p6q0 .m7day.cur::before,html.p6q0 .waBtn.pulse,
+html.p6q0 .title.t2 .logo .l2{animation:none!important}
+/* the hidden fullscreen button used to leave its top edge on the screen */
+#fsfab:not(.on){visibility:hidden}
+/* ---------- Lyra outside the main menu: tucked into the left edge, clear of the page ---------- */
+#lyCall.menu:not(.dock){left:calc(env(safe-area-inset-left,0px) - 15px);top:50%;bottom:auto;margin-top:-22px;width:44px;height:44px;opacity:.9}
+/* ---------- notices: in menus they come from below, so the page title and the Back button stay free ---------- */
+#toasts.low{left:var(--tcx,50%);top:auto;bottom:calc(var(--tlow,14px) + env(safe-area-inset-bottom,0px));flex-direction:column-reverse}
+#toasts.low .note{animation-name:ds30up}
+@keyframes ds30up{from{opacity:0;transform:translateY(14px)}}
+/* ---------- small screens ---------- */
+input[type=range]{min-height:34px;touch-action:pan-y}
+.card.hero .stats label{min-width:0}
+.card.hero .stats em{flex:0 0 62px}
+.card.hero .stats span{flex:1 1 30px;min-width:12px}
+.card.hero .stats b{flex:none;min-width:9px;text-align:right}
+.dsSup .supChip{white-space:nowrap;min-width:0}.dsSup .supChip.free{white-space:normal}
+html.shortH .dsSup .supChips{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
+html.shortH .dsSup .supChip{min-height:34px;padding:4px 3px}
+.stages2 .stg .nm,.s-stages .stg .nm,html .stages2 li .stg .nm,.wl .ic.wn,.u3map .u3n small{font-size:10px}
+.wseg .seg.sm{font-size:10px}
+.m7bundle .m7bx small,.m7day .m7dr small{font-size:10px;line-height:1.15}
+.vyhead .ds4tag.vytag{font-size:10px;padding:2px 6px}
+.px-mini{font-size:11px;min-height:32px}
+.dsM.pri{min-height:calc(42 * var(--u))}
+@media (min-width:600px){html.dsNarrow .dsc.tk{display:inline-flex}}
+.m7ski .m7br{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+</style>
+<script src="js/35-polish.js?v=e556a83f"></script>
 </body>
 </html>

@@ -122,6 +122,8 @@ function face(el, k, size) { const i = EXN[k] != null ? EXN[k] : 8, col = i % 5,
   el.style.backgroundSize = (w * 5) + 'px ' + (h * 2) + 'px'; el.style.backgroundPosition = -(col * w + (w - size) / 2) + 'px ' + -(row * h + h * .2) + 'px'; }
 function setFace(k) { const nx = bf[bfK ^ 1]; face(nx, k, 30); nx.classList.add('on'); bf[bfK].classList.remove('on'); bfK ^= 1; }   /* cross-fade */
 C.talk = function (k, text, o) { o = o || {}; if (!C.visible || !text) return false; const now = performance.now(); if (!o.force && now - lastTalk < 12000) return false; lastTalk = now;
+  /* the stage or boss title is on the screen: she waits until it is gone instead of talking over it */
+  if (G.banner && !(o.wait > 24)) { const o2 = Object.assign({}, o, { force: true, wait: (o.wait | 0) + 1 }); setTimeout(() => { if (G.state === 'play') C.talk(k, text, o2); }, 250); return true; }
   try { const s = D.getElementById('lyra-atlas'); if (s && !bub.style.getPropertyValue('--lyimg')) bub.style.setProperty('--lyimg', 'url("' + s.textContent.trim() + '")'); } catch (e) {}
   if (!bub.isConnected) D.body.appendChild(bub); setFace(k); bp.textContent = text; bub.classList.add('on'); bubOn = true; if (!window.ResizeObserver) bubW = bubH = 0; axLast = ''; C.emote(k, o.ms || 3600);
   clearTimeout(bubT); bubT = setTimeout(() => { bub.classList.remove('on'); bubOn = false; }, o.ms || 3600); return true; };

@@ -60,13 +60,17 @@ function show(v) { if (cv) cv.style.display = v ? 'block' : 'none'; shown = !!v;
 /* automatic: on for Medium and above, off on Low, in battery saver and with effects switched off */
 function want() { const s = SAVE.set || {}; if (s.hdx === 0) return false; if (s.hdx === 1) return true; if (s.hdxSlow || s.rbBat || s.rbFx === 0) return false; return (s.q | 0) > 0; }
 /* the second pass costs about four times the first, so only High and above get it */
-function passes() { return ((SAVE.set && SAVE.set.q) | 0) >= 2 ? 2 : 1; }
+function passes() { return ((SAVE.set && SAVE.set.q) | 0) >= 2 && !resLv() ? 2 : 1; }
+/* dynamic resolution: how sharp the HD picture is, in steps. A slow GPU first gets fewer output pixels (see guard); the game itself
+   keeps its own resolution, so nothing in play changes. */
+const RES = [1, .7, .5];
+function resLv() { const n = (SAVE.set && SAVE.set.hdxRes) | 0; return n > 0 ? Math.min(n, RES.length - 1) : 0; }
 function filt(t, lin) { gl.bindTexture(gl.TEXTURE_2D, t); const f = lin ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); }
 /* keep the HD canvas exactly over the game canvas, at the screen's own pixel size */
 function fit() {
   if (CV0.style.width !== cssW || CV0.style.height !== cssH) { cssW = CV0.style.width; cssH = CV0.style.height; cv.style.width = cssW; cv.style.height = cssH; }
   const dpr = Math.min(window.devicePixelRatio || 1, 3); let nw = Math.round(parseFloat(cssW) * dpr) || CV0.width, nh = Math.round(parseFloat(cssH) * dpr) || CV0.height;
-  const cap = 2560; if (nw > cap) { nh = Math.round(nh * cap / nw); nw = cap; }
+  const cap = Math.round((((SAVE.set && SAVE.set.q) | 0) >= 2 ? 2560 : 1600) * (SAVE.set.hdx === 1 ? 1 : RES[resLv()])); if (nw > cap) { nh = Math.round(nh * cap / nw); nw = cap; }
   if (nw !== bw || nh !== bh) { bw = nw; bh = nh; cv.width = bw; cv.height = bh; }
   if (CV0.width !== w0 || CV0.height !== h0) { w0 = CV0.width; h0 = CV0.height; if (T1) gl.deleteTexture(T1); if (F1) gl.deleteFramebuffer(F1); T1 = mkTex(w0 * 2, h0 * 2, false); F1 = mkFb(T1); }
   /* the 4x buffer exists only while High needs it */
@@ -96,12 +100,16 @@ function present() {
 }
 /* safety net for weak GPUs: in automatic mode, when play stays slow for a few seconds with HD on, HD switches itself off on
    this device (SAVE.set.hdxSlow) and says so. The player can still force it on in Settings; changing the setting clears the flag. */
-let lastT = 0, ema = 16.7, bad = 0;
+let lastT = 0, ema = 16.7, bad = 0, good = 0, upT = 0, noUp = 0;
+function keep() { try { saveGame(true); } catch (e) {} }
 function guard(t) {
   if (!H.on || SAVE.set.hdx === 1 || document.hidden || G.state !== 'play') { lastT = 0; return; }
-  if (lastT) { const d = Math.min(100, t - lastT); ema += (d - ema) * .05; bad = ema > 22 ? bad + d : Math.max(0, bad - d * 2); }
+  if (lastT) { const d = Math.min(100, t - lastT); ema += (d - ema) * .05; bad = ema > 22 ? bad + d : Math.max(0, bad - d * 2); good = ema < 18 ? good + d : 0; }
   lastT = t;
-  if (bad > 2500) { bad = 0; lastT = 0; ema = 16.7; SAVE.set.hdxSlow = 1; H.slowOff = (H.slowOff | 0) + 1; try { saveGame(); } catch (e) {} H.sync();
+  if (bad > 1500 && resLv() < RES.length - 1) { bad = good = 0; ema = 16.7; if (upT && t - upT < 60000) noUp = 1; SAVE.set.hdxRes = resLv() + 1; H.resDown = (H.resDown | 0) + 1; keep(); return; }
+  /* a minute and a half at full speed: one step sharper again, unless that was already tried and was too much */
+  if (good > 90000 && resLv() && !noUp) { good = 0; upT = t; SAVE.set.hdxRes = resLv() - 1; keep(); return; }
+  if (bad > 2500) { bad = 0; lastT = 0; ema = 16.7; SAVE.set.hdxSlow = 1; H.slowOff = (H.slowOff | 0) + 1; keep(); H.sync();
     try { UI.toast(TR('HD smooth graphics', 'Grafis halus HD'), TR('Turned off: the game was running slowly on this device. You can turn it on again in Settings.', 'Dimatikan: game berjalan lambat di perangkat ini. Bisa dinyalakan lagi di Pengaturan.')); } catch (e) {} }
 }
 /* present only frames the game really drew: with the 30/45 FPS cap or battery saver the copy runs at that rate too */
@@ -110,13 +118,13 @@ function guard(t) {
     guard(performance.now());
     if (H.on && H.ok && gl && (window.DSFRAME | 0) !== f0 && !hiddenByStory()) { try { present(); } catch (e) { fail(e); } }
     return r; }; }
-H.info = function () { let rd = ''; try { const d = gl && gl.getExtension('WEBGL_debug_renderer_info'); rd = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) {} return { on: H.on, ok: H.ok, why: H.why, passes: H.on ? passes() : 0, src: [w0, h0], out: [bw, bh], mode: SAVE.set.hdx === 0 ? 'off' : SAVE.set.hdx === 1 ? 'on' : 'auto', q: SAVE.set.q | 0, lost: H.lost, renderer: String(rd).slice(0, 80) }; };
+H.info = function () { let rd = ''; try { const d = gl && gl.getExtension('WEBGL_debug_renderer_info'); rd = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) {} return { on: H.on, ok: H.ok, why: H.why, passes: H.on ? passes() : 0, res: RES[resLv()], src: [w0, h0], out: [bw, bh], mode: SAVE.set.hdx === 0 ? 'off' : SAVE.set.hdx === 1 ? 'on' : 'auto', q: SAVE.set.q | 0, lost: H.lost, renderer: String(rd).slice(0, 80) }; };
 
 /* Settings: one button that cycles automatic (follows the graphics quality), on, off */
 try {
   const lab = () => { const m = SAVE.set.hdx; return TR('HD smooth graphics: ', 'Grafis halus HD: ') + (m === 1 ? TR('on', 'aktif') : m === 0 ? TR('off', 'mati') : TR('auto', 'otomatis')) + (H.why ? TR(' (not supported here)', ' (tidak didukung di perangkat ini)') : (m === undefined && SAVE.set.hdxSlow) ? TR(' (off: low FPS)', ' (mati: FPS rendah)') : ''); };
   const se = UI.S.settings; UI.S.settings = function () { const h = se.apply(this, arguments), key = '<h3>' + t('touch') + '</h3>', row = '<div class="row"><button class="seg ' + (H.on ? 'on' : '') + '" data-a="hdx">' + lab() + '</button></div>'; return h.includes(key) ? h.replace(key, row + key) : h; };
-  UIX.hdx = function () { const m = SAVE.set.hdx; SAVE.set.hdx = m === 1 ? 0 : m === 0 ? undefined : 1; if (SAVE.set.hdx === undefined) delete SAVE.set.hdx; delete SAVE.set.hdxSlow; try { saveGame(); } catch (e) {} H.why = H.ok ? '' : H.why; H.sync(); this.rerender(); };
+  UIX.hdx = function () { const m = SAVE.set.hdx; SAVE.set.hdx = m === 1 ? 0 : m === 0 ? undefined : 1; if (SAVE.set.hdx === undefined) delete SAVE.set.hdx; delete SAVE.set.hdxSlow; delete SAVE.set.hdxRes; noUp = 0; try { saveGame(); } catch (e) {} H.why = H.ok ? '' : H.why; H.sync(); this.rerender(); };
 } catch (e) {}
 addEventListener('resize', () => { H.n = 0; });
 if (typeof window.setQuality === 'function') { const sq = window.setQuality; window.setQuality = function () { const r = sq.apply(this, arguments); try { H.sync(); } catch (e) {} return r; }; }
