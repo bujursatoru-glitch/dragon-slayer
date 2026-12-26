@@ -41,8 +41,10 @@ function mkFb(t) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAME
 function setup() {
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'gameHD'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;left:0;top:0;display:none;pointer-events:none;background:#040203';
     CV0.parentNode.insertBefore(cv, CV0.nextSibling);
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); H.ok = false; H.lost++; gl = null; show(false); });
-    cv.addEventListener('webglcontextrestored', () => { try { init(); H.sync(); } catch (e) { fail(e); } }); }
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); H.ok = false; H.lost++; gl = null; show(false); G.redraw = 1; lostT.push(performance.now()); if (lostT.length > 2) lostT.shift();
+      /* a phone that keeps running out of graphics memory would switch the HD picture off and on again and again: after the second loss within 5 minutes it stays off */
+      if (lostT.length === 2 && lostT[1] - lostT[0] < 300000) { H.why = 'context lost twice'; if (SAVE.set.hdx !== 1) { SAVE.set.hdxSlow = 1; keep(); } } });
+    cv.addEventListener('webglcontextrestored', () => { if (H.why) return; try { init(); H.sync(); } catch (e) { fail(e); } }); }
   init();
 }
 function init() {
@@ -55,7 +57,7 @@ function init() {
   tex0 = mkTex(0, 0, false); w0 = h0 = w2 = h2 = 0; T1 = T2 = F1 = F2 = null; H.ok = true; H.why = '';
 }
 function fail(e) { H.ok = false; H.on = false; H.why = String(e && e.message || e).slice(0, 120); show(false); try { console.warn('[HDX] off:', H.why); } catch (_) {} }
-let shown = false;
+let shown = false; const lostT = [];
 function show(v) { if (cv) cv.style.display = v ? 'block' : 'none'; shown = !!v; }
 /* automatic: on for Medium and above, off on Low, in battery saver and with effects switched off */
 function want() { const s = SAVE.set || {}; if (s.hdx === 0) return false; if (s.hdx === 1) return true; if (s.hdxSlow || s.rbBat || s.rbFx === 0) return false; return (s.q | 0) > 0; }

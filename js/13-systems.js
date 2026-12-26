@@ -794,6 +794,7 @@ P.dragon = function () { try { if (!DRG.head) DRG = bakeDragonPal(DPAL.red); if 
 { let ticks = 0, drawn = -1, frozen = 0, ld = 0; const t0 = window.tick; window.tick = function () { ticks++; return t0.apply(this, arguments); };
   const FROZEN = { pause: 1, over: 1, win: 1, cut: 1 };
   const r0 = window.render; window.render = function () { if (!P.on) return r0.apply(this, arguments);
+    if (G.redraw) { drawn = ticks; return r0.apply(this, arguments); }          /* the canvas was resized: draw now, also behind a menu */
     if (ticks === drawn) return;
     /* while a level is being prepared the backdrop behind the loading card is drawn at a quarter of the rate: the time goes to loading instead */
     if (G.state === 'load') { if (++ld % 4 !== 1) { drawn = ticks; return; } } else ld = 0;

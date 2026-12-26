@@ -120,9 +120,13 @@ try { const CV0 = D.getElementById('game');
   CV0.addEventListener('contextlost', e => { DS.stats.ctxLost++; DS.lost2d = true; logErr('canvas', '2d context lost'); try { if (G.state === 'play') UI.pause(); } catch (x) {} });
   CV0.addEventListener('contextrestored', () => { DS.lost2d = false; try { saveGame(); } catch (e) {}
     /* the restored canvas is empty and every sprite sheet baked into other canvases may be empty too */
-    if (G.lvl) recCard('ctx', { why: 'contextrestored' }); else { try { sessionStorage.setItem('ds29_reloaded', '1'); } catch (e) {} location.reload(); } });
+    if (G.lvl) recCard('ctx', { why: 'contextrestored' }); else {
+      /* one reload repairs the pictures; a phone that loses them again within 3 minutes would reload forever, so it gets the lightest graphics and the card instead */
+      let last = 0; try { last = +sessionStorage.getItem('ds29_ctxT') || 0; sessionStorage.setItem('ds29_ctxT', String(Date.now())); } catch (e) {}
+      if (Date.now() - last < 180000) { try { SAVE.set.hdxSlow = 1; if (W.RB && RB.applyPreset) RB.applyPreset('low'); saveGame(); } catch (e) {} recCard('ctx', { why: 'contextrestored x2' }); return; }
+      try { sessionStorage.setItem('ds29_reloaded', '1'); } catch (e) {} location.reload(); } });
 } catch (e) {}
-D.addEventListener('visibilitychange', () => { if (D.hidden) return; try { IN.clear(); UI.touchReset && UI.touchReset(); } catch (e) {}
+D.addEventListener('visibilitychange', () => { if (D.hidden) return; G.redraw = 1; try { IN.clear(); UI.touchReset && UI.touchReset(); } catch (e) {}
   setTimeout(() => { try { hdWatch(); } catch (e) {} try { UI.layoutTouch(); UI.touchVis(); } catch (e) {} }, 400); });
 addEventListener('pageshow', e => { if (e.persisted) try { resize(); UI.touchVis(); } catch (x) {} });
 

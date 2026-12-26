@@ -27,7 +27,10 @@ const appFull=()=>mm('(display-mode: fullscreen)');
 const installed=()=>appFull()||mm('(display-mode: standalone)')||navigator.standalone===true;
 const touch=()=>!!UI.isTouch||mm('(pointer:coarse)')||'ontouchstart'in window;
 const autoOn=()=>{try{const v=SAVE.set.autoFS;return v!==0&&v!==false}catch(e){return true}};
-const S={armed:false,pending:null,fails:0,hinted:false};
+const S={armed:false,pending:null,fails:0,hinted:false,stop:false,ins:[]};
+/* some phones and app wrappers throw the page out of fullscreen right away; asking again on every tap made the whole screen blink.
+   Three automatic entries within 45 s: stop asking for this session, the manual button stays. */
+function flap(){const n=performance.now();S.ins.push(n);if(S.ins.length>3)S.ins.shift();if(S.ins.length===3&&n-S.ins[0]<45000)S.stop=true}
 
 /* landscape lock with legacy fallbacks; never throws */
 function lockLand(){let p=null;
@@ -55,17 +58,18 @@ function enter(quiet){
   if(fsEl()||appFull()){lockLand();return Promise.resolve(true)}
   if(!canFS()){if(!quiet)fallback();return Promise.resolve(false)}
   if(S.pending)return S.pending;
+  if(S.stop&&quiet!==0)return Promise.resolve(false);
   try{const ua=navigator.userActivation;if(ua&&!ua.isActive)return Promise.resolve(false)}catch(e){}
   let p;
   try{if(E.requestFullscreen)p=E.requestFullscreen({navigationUI:'hide'});
     else{E.webkitRequestFullscreen();p=new Promise((ok,no)=>setTimeout(()=>fsEl()?ok():no(),350))}}
   catch(e){p=Promise.reject(e)}
-  S.pending=Promise.resolve(p).then(()=>{S.fails=0;lockLand().then(relayout);relayout();try{UI.touchVis()}catch(e){}return true},
+  S.pending=Promise.resolve(p).then(()=>{S.fails=0;flap();lockLand().then(relayout);relayout();try{UI.touchVis()}catch(e){}return true},
     ()=>{if(!quiet&&++S.fails>=2)fallback();return false}).then(r=>{S.pending=null;return r});
   return S.pending}
 
 /* existing hooks now use the gesture-safe version */
-UI.goFull=function(){return enter(false)};
+UI.goFull=function(){return enter(0)};
 UI.autoFull=function(){S.armed=true;S.fails=0;if(touch()&&autoOn())enter(false)};
 
 /* every way into a level (story, Dungeon, Boss Raid, PvP duel, survival, multiplayer) goes through startLevel */
@@ -114,7 +118,7 @@ if(window.BOOTX){let since=0;const iv=setInterval(()=>{const B=window.BOOTX;if(!
 if(window.BOOTX&&typeof BOOTX.start==='function'){const st0=BOOTX.start;BOOTX.start=function(){if(!this.started){S.armed=true;S.fails=0}return st0.apply(this,arguments)}}
 
 /* keep layout right whenever fullscreen changes (also when the player leaves it) */
-const autoWorks=()=>autoOn()&&canFS()&&S.fails<2&&S.armed;
+const autoWorks=()=>autoOn()&&canFS()&&S.fails<2&&S.armed&&!S.stop;
 const fsChange=()=>{if(fsEl())lockLand();relayout();const f=D.getElementById('fsfab');if(f&&!fsEl()&&autoWorks())f.classList.remove('on')};
 D.addEventListener('fullscreenchange',fsChange);D.addEventListener('webkitfullscreenchange',fsChange);
 if(appFull()||installed())lockLand();

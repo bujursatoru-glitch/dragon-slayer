@@ -2817,7 +2817,7 @@ function applyPerf() { try { setQuality(); } catch (e) {} document.documentEleme
 /* PERF5: the cap counts game steps (60 per second) instead of milliseconds, so 30 / 45 FPS are exact on 60, 90, 120 and 144 Hz screens
    (the millisecond test drew 45 FPS as 30 on a 60 Hz phone and 30 FPS as 24 on a 144 Hz phone) */
 { const t0 = window.tick; window.tick = function () { RB.steps = (RB.steps | 0) + 1; return t0.apply(this, arguments); }; }
-{ const r0 = window.render; let lastK = -1; window.render = function () { const cap = OPT('fps'); if (cap < 60) { const k = Math.floor((RB.steps | 0) * cap / 60); if (k === lastK) return; lastK = k; } else lastK = -1; return r0.apply(this, arguments); }; }
+{ const r0 = window.render; let lastK = -1; window.render = function () { const cap = OPT('fps'); if (cap < 60) { const k = Math.floor((RB.steps | 0) * cap / 60); if (k === lastK && !G.redraw) return; lastK = k; } else lastK = -1; return r0.apply(this, arguments); }; }
 RB.applyPerf = applyPerf;
 
 /* ---------- the scene behind every menu ---------- */

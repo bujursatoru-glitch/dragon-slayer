@@ -971,7 +971,7 @@ M7.perf = { skipped: 0, drawn: 0 };
     try { const st = G.state, cur = UI.edit ? 'edit' : UI.cur, cv = GCV;
       if ((st === 'title' || st === 'pause') && cv) { const now = performance.now(), resized = cv.width !== pW || cv.height !== pH, t = tier();
         const gap = !LIVE[cur] ? 500 : (st === 'title' && cur === 'title') ? (t === 'low' ? 50 : t === 'high' || t === 'ultra' ? 0 : 33) : 0;
-        if (gap && !resized && now - pLast < gap - 1) { M7.perf.skipped++; return; }
+        if (gap && !resized && !G.redraw && now - pLast < gap - 1) { M7.perf.skipped++; return; }
         pLast = now; pW = cv.width; pH = cv.height; } } catch (e) {}
     M7.perf.drawn++; return r0.apply(this, arguments); }; }
 /* decorative animations of the new pages stop on Low, and while the page is hidden */
