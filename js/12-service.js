@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){const b=location.pathname.indexOf('/dragon-slayer/')===0?'/dragon-slayer/':location.pathname.replace(/[^/]*$/,'');navigator.serviceWorker.register(b+'service-worker.js',{scope:b}).then(r=>{window.DS_SWREG=r}).catch(e=>console.warn('[SW] register',e))}
