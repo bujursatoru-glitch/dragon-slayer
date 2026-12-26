@@ -151,8 +151,21 @@ function drawHuman(pb,R,P,ox,oy,ground){
 }
 
 /* ---- sheet baker: anims = {name:{k:[[pose,frames,'h'?]...],loop,air} | {fn,n,loop,air}} ---- */
+/* moves between two actions, made from each hero's own run, jump, fall and standing poses, so every hero keeps the same look:
+   runStart (stand -> run), turn (run the other way), brake (run -> stand, front foot planted), apex (top of a jump) */
+function linkMoves(R,A){
+  const key=(a,i)=>fullPose(a.fn?a.fn(0):a.k[i||0][0],R.base),B=fullPose({},R.base),run=key(A.run),up=key(A.jump),dn=key(A.fall),ez=u=>u*u*(3-2*u);
+  const arms=mixPose(run,B,.5);
+  for(const k of['w','w2'])if(R[k==='w'?'w1':'w2']&&Math.abs(arms[k])<58)arms[k]=arms[k]<0?-58:58; /* a blade never points through the ground */
+  const skid=Object.assign({},arms,{t:-13,x:-2,y:0,l1:[48,14],l2:[-6,58],sc:28,cu:10,hy:1}),push=Object.assign({},mixPose(B,run,.45),{t:Math.max(16,run.t*.8),x:1,l1:[44,66],l2:[-40,10],sc:-46});
+  const back=Object.assign({},arms,{t:4,x:-1,y:0,l1:[26,66],l2:[-48,10],sc:36,cu:12});
+  return Object.assign({runStart:{n:2,d:2/3,fn:u=>mixPose(mixPose(B,push,.6),push,u*2)},turn:{n:3,d:2/3,fn:u=>mixPose(back,push,ez(u*1.5>1?1:u*1.5))},
+    brake:{n:6,d:2/3,fn:u=>mixPose(skid,B,u<.34?u*.3:ez((u-.24)/.76))},
+    apex:{air:1,n:4,d:2/3,fn:u=>{const q=mixPose(up,dn,ez((u*4+1)/5));q.l1=[q.l1[0]+10,q.l1[1]+22];return q}}},A);
+}
 function bakeFrames(R,anims,fw,fh,ox,oy,draw){
   const list=[],meta={};draw=draw||drawHuman;
+  if(anims.run&&anims.jump&&anims.fall&&anims.roll&&anims.dodge&&!anims.brake)try{anims=linkMoves(R,anims)}catch(e){console.warn('[ANIM]',e)}
   for(const name in anims){const A=anims[name],fr=[];
     if(A.fn){for(let i=0;i<A.n;i++)fr.push([fullPose(A.fn(i/A.n),R.base),A.d||1])}
     else{const K=A.k.map(k=>[fullPose(k[0],R.base),k[1],k[2]]);
@@ -687,7 +700,7 @@ function atmoBake(B,i){const A=ATMO[i];if(!A)return;const rng=mulberry(4242+i*31
   if(i===0){B.layers[1].sway=.8;B.layers[2].sway=1.6}if(i===3)B.layers[2].sway=1}
 function drawClouds(ctx,B,cam,VW,VH,lvH,tm){const span=BGW+170;for(const c of B.clouds){const oy=Math.round(VH-BGH+(lvH-VH-cam.y)*c.f*.5);let x=(((c.x-cam.x*c.f+tm*c.sp)%span)+span)%span-85;for(x-=span;x<VW;x+=span)if(x>-c.cv.width)ctx.drawImage(c.cv,Math.round(x),oy+c.y)}}
 function drawRays(c,B,cam,VW,VH,tm){if(!B.rays||SAVE.set.q<1)return;c.save();c.globalCompositeOperation='lighter';const span=VW+180;
-  for(let i=0;i<5;i++){const a=(.16+.1*Math.sin(tm*.011+i*2.1))*(SAVE.set.q===2?1:.65);if(a<=.02)continue;c.globalAlpha=a;const x=((i*167-cam.x*.1+tm*.025)%span+span)%span-50;c.setTransform(1+(i%3)*.5,0,-.45,1,x,-6);c.drawImage(B.rays,0,0,22,190,0,0,22,VH*1.05)}c.restore()}
+  for(let i=0;i<5;i++){const a=(.16+.1*Math.sin(tm*.011+i*2.1))*(SAVE.set.q>=2?1:.65);if(a<=.02)continue;c.globalAlpha=a;const x=((i*167-cam.x*.1+tm*.025)%span+span)%span-50;c.setTransform(1+(i%3)*.5,0,-.45,1,x,-6);c.drawImage(B.rays,0,0,22,190,0,0,22,VH*1.05)}c.restore()}
 function drawFog(c,B,L,cx,cy,VW,VH,tm,front){if(!B.fog||L.fogY==null)return;const q=SAVE.set.q;if(q<1||(front&&q<2))return;const y=Math.round(L.fogY-cy+(front?14:0));if(y>VH||y<-44)return;
   c.globalAlpha=B.fogA*(front?.5:1);const ox=-Math.floor(((cx*(front?1.12:.9))+tm*(front?.32:.16))%BGW);for(let x=ox;x<VW;x+=BGW)c.drawImage(B.fog,x,y);c.globalAlpha=1}
 function drawFG(c,B,L,cx,cy,VW,VH){if(!B.fg||SAVE.set.q<2)return;const y=VH-B.fg.height+Math.max(0,Math.min(18,Math.round((L.h*16-VH-cy)*.3))),ox=-Math.floor((cx*1.35)%BGW);for(let x=ox;x<VW;x+=BGW)c.drawImage(B.fg,x,y)}
@@ -1082,7 +1095,10 @@ function fxAdd(o){o.t=0;G.fx.push(o);return o}
 function ring(x,y,set){fxAdd({k:'ring',set:set||'white',x,y})}
 function label(s,x,y,col,sc){fxAdd({k:'txt',s,x,y,col:col||'#fff',sc:sc||1})}
 function quake(x,y,s){G.shake=Math.max(G.shake,s);dust(x,y,8);AU.sfx('stomp')}
-function num(x,y,v,col,sc){if(!SAVE.set.num&&typeof v==='number')return;G.nums.push({x:x+rnd(-4,4),y,v:String(v),col:col||'#fff',sc:sc||1,t:0,vx:rnd(-.3,.3)})}
+function num(x,y,v,col,sc){if(!SAVE.set.num&&typeof v==='number')return;x+=rnd(-4,4);
+  /* fresh numbers at the same spot step up instead of printing over each other */
+  for(let i=G.nums.length-1,k=0;i>=0&&k<6;i--,k++){const n=G.nums[i],h=(n.sc>1?14:8);if(n.t<14&&Math.abs(n.x-x)<16&&Math.abs(n.y-y)<h)y=n.y-h}
+  G.nums.push({x,y,v:String(v),col:col||'#fff',sc:sc||1,t:0,vx:rnd(-.3,.3)})}
 function shoot(kind,x,y,p,sp,dmg,o){const dx=p.x-x,dy=(p.y-p.h*.5)-y,d=Math.hypot(dx,dy)||1;const s=Object.assign({kind,x,y,vx:dx/d*sp,vy:dy/d*sp,dmg,from:'e',life:220,r:4,g:0,t:0},o);G.shots.push(s);return s}
 function shock(x,y,dir,dmg){G.shots.push({kind:'shock',x,y:y-6,vx:dir*2.8,vy:0,dmg,from:'e',life:110,r:7,g:0,ground:1,knock:1,t:0,pierce:1})}
 function zone(x,y,w,h,dmg,kind,tele,life,o){G.zones.push(Object.assign({x,y,w,h,dmg,kind,tele,tele0:tele,life,t:0},o))}
@@ -1188,7 +1204,12 @@ class Player{
   }
   free(pad,mx,my,amx){const H=this.H,run=amx>.6;
     if(amx>.15){this.face=mx>0?1:-1;const tv=Math.sign(mx)*(run?H.spd:H.walk)*(this.slowT>0?.55:1);this.vx+=(tv-this.vx)*(this.onGround?.3:.15)}else this.vx*=this.onGround?.7:.95;
-    this.runT=run&&this.onGround?this.runT+1:0;
+    const wasRun=this.runT,M=this.S.meta;this.runT=run&&this.onGround?this.runT+1:0;
+    /* lk = [animation, ticks left]: a short linking move. Only the picture: speed and control are the same as before */
+    if(this.lk&&--this.lkT<=0)this.lk='';
+    if(run&&this.onGround&&M.turn){if(this.runT>1&&this.vx*this.face<0&&this.lk!=='turn'){this.lk='turn';this.lkT=6}else if(this.runT===1&&(this.an==='idle'||this.an==='breath'||this.an==='brake')){this.lk='runStart';this.lkT=4}else if(this.lk==='brake')this.lk=''}
+    else if(!run&&amx<=.15&&wasRun>9&&this.onGround&&M.brake){this.lk='brake';this.lkT=12;if(SAVE.set.q>0)dust(this.x+this.face*5,this.y,2)}
+    else if(this.lk&&(amx>.15||!this.onGround))this.lk='';
     if(this.onGround){this.coy=6;this.jumps=0}else if(this.coy>0)this.coy--;
     const lt=tileAt(Math.floor(this.x/16),Math.floor((this.y-10)/16));
     if((lt===3||lt===7)&&my<-.5&&this.vy>=-1){this.st='climb';this.t=0;this.vx=0;this.vy=0;this.anim('climb',1);return}
@@ -1201,9 +1222,10 @@ class Player{
     if(this.onGround&&my>.5&&amx<.5&&this.gt!==7){this.st='block';this.t=0;this.anim('block',1);return}
     const up=my<-.5;if(up&&!this.upP&&this.onGround){const c=this.nearChest();if(c){this.st='interact';this.t=0;this.tc=c;this.face=c.x>this.x?1:-1;this.anim('interact',1)}}this.upP=up;
     if(this.st!=='free')return;
-    if(!this.onGround){this.anim(this.js>0?'jumpStart':this.vy<.6?'jump':'fall');this.idleT=0}
-    else if(amx>.15){this.anim(run?'run':'walk');this.idleT=0;if(run&&this.at%12===0){AU.sfx('step',this.ch==='sya'?1.3:1);if(SAVE.set.q>0)dust(this.x-this.face*4,this.y,1)}}
+    if(!this.onGround){this.anim(this.js>0?'jumpStart':M.apex&&this.vy>-1&&this.vy<1.4?'apex':this.vy<.6?'jump':'fall');this.idleT=0}
+    else if(amx>.15){this.anim(run?this.lk||'run':'walk');this.idleT=0;if(run&&this.an==='run'&&this.at%12===0){AU.sfx('step',this.ch==='sya'?1.3:1);if(SAVE.set.q>0)dust(this.x-this.face*4,this.y,1)}}
     else if(this.landT>0)this.anim('land');
+    else if(this.lk==='brake'){this.anim('brake');this.idleT=0}
     else{this.idleT++;this.anim(this.idleT>220?'breath':'idle');this.bond()}
   }
   /* SAM and SYA are a couple: in co-op, when both stand still side by side with no enemy nearby they turn to face each other,
@@ -1244,7 +1266,7 @@ class Player{
     if(this.onGround)this.vx*=.78;else if(a.fl){this.vx*=.96;if(this.vy>0)this.vy*=.6}
     if(t===a.act[0]){if(a.lg&&this.onGround)this.vx=this.face*a.lg*(Math.abs(mx)>.3&&Math.sign(mx)===this.face?1.3:1);if(!a.arcs&&a.a!=='airdownLand'){AU.sfx(a.snd||'sw_'+this.ch,.9+Math.random()*.25);this.arcFx(a)}}
     if(a.arcs&&a.arcs.includes(t)){this.arcFx(a,a.arcs.indexOf(t)%2);AU.sfx('sw_sya',.9+Math.random()*.3)}
-    if(a.quake&&t===a.act[0]+2&&this.onGround){quake(this.x+this.face*24,this.y,4)}if((a.fin||a.heavy)&&SAVE.set.q===2&&t>=a.act[0]-3&&t<=a.act[1]&&t%2===0)fxAdd({k:'ghost',S:this.S,an:this.an,at:this.at,x:this.x,y:this.y,face:this.face,col:this.H.col2});
+    if(a.quake&&t===a.act[0]+2&&this.onGround){quake(this.x+this.face*24,this.y,4)}if((a.fin||a.heavy)&&SAVE.set.q>=2&&t>=a.act[0]-3&&t<=a.act[1]&&t%2===0)fxAdd({k:'ghost',S:this.S,an:this.an,at:this.at,x:this.x,y:this.y,face:this.face,col:this.H.col2});
     if(a.hop&&t===a.hopT){this.vy=a.hop;this.onGround=false;this.jumps=1}
     if(a.re&&a.re.includes(t))this.hs.clear();
     if(t>=a.act[0]&&t<=a.act[1])this.hitTest(a,a.box);
@@ -1690,6 +1712,24 @@ function drawTitle(c){const VW=G.SW,VH=G.SH;TT.t++;if(!TT.bg){TT.bg=makeBG(2);TT
   else if(HSHEET.sam&&HSHEET.sya){drawSprite(c,HSHEET.sya,'run',TT.t+9,VW*.26-30,gy,1);drawSprite(c,HSHEET.sam,'run',TT.t,VW*.26,gy,1)}
   for(let i=0;i<(SAVE.set.q>1?48:24);i++){const x=(i*53+TT.t*(.3+i%3*.2))%VW,y=VH-((i*37+TT.t*(.4+i%4*.15))%VH);c.fillStyle=i%3?'#ff8a30':'#ffd060';c.fillRect(x|0,y|0,1,1)}
   c.fillStyle=load?'rgba(16,8,26,.22)':'rgba(16,8,26,.34)';c.fillRect(0,0,VW,VH);if(!load){const lg=c.createLinearGradient(0,0,VW*.62,0);lg.addColorStop(0,'rgba(10,6,18,.78)');lg.addColorStop(1,'rgba(10,6,18,0)');c.fillStyle=lg;c.fillRect(0,0,VW,VH)}}
+/* a column of light: glow, body and white core with ragged pixel edges, a torn top and a flare on the ground. Three frames per colour are
+   painted once (at first use) and only stretched to the wanted width, so a frame costs one drawImage per column */
+const BEAM={},BEAM_DARK=['#6a3ac8','#c58cff','#ffffff'],BEAM_FIRE=['#d83a18','#ff8a30','#fff0a0'];
+function beamSet(P){const k=P.join();let B=BEAM[k];if(B)return B;B=BEAM[k]=[];const W=36,H=128,m=W/2;
+  for(let f=0;f<3;f++){const cv=mkCanvas(W,H),g=ctx2d(cv);let s=17+f*31;const rn=()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff;
+    for(let y=0;y<H;y++){const up=y<22?y/22:1,dn=y>H-9?(y-H+9)/9:0,j=((y>>1)+f)&1;if(up<1&&rn()>up*1.25)continue;
+      const w0=Math.round((9+(rn()<.3?2:0)+j)*(.55+.45*up)+dn*dn*8),w1=Math.round((6+(rn()<.2?1:0))*(.4+.6*up)+dn*5),w2=Math.round((2+(rn()<.35?1:0))*up+dn*2);
+      g.globalAlpha=.34;g.fillStyle=P[0];g.fillRect(m-w0-2,y,(w0+2)*2,1);g.globalAlpha=.6;g.fillRect(m-w0,y,w0*2,1);g.globalAlpha=1;g.fillStyle=P[1];g.fillRect(m-w1,y,w1*2,1);if(w2>0){g.fillStyle=P[2];g.fillRect(m-w2,y,w2*2,1)}}
+    for(let i=0;i<9;i++){g.fillStyle=i&1?P[2]:P[1];g.fillRect((m-13+rn()*26)|0,(rn()*H*.8)|0,1,2+(rn()*3|0))}
+    B.push(cv)}return B}
+function drawBeam(c,x,y,w,h,k,t,P){if(k<=0)return;const cv=beamSet(P)[(t>>1)%3],W=Math.max(3,Math.round(w*2.2*k)),hh=Math.min(128,h);
+  if(h<=128){const top=Math.min(24,hh>>1);x=Math.round(x-W/2);y=Math.round(y);c.drawImage(cv,0,0,36,top,x,y-hh,W,top);c.drawImage(cv,0,128-(hh-top),36,hh-top,x,y-hh+top,W,hh-top)}else c.drawImage(cv,0,0,36,128,Math.round(x-W/2),Math.round(y-h),W,h)}
+/* a level opens from the hero outwards (pixel iris, 0.45 s). Not in duels, where every frame counts */
+const IRIS={L:null,t:0};
+function drawIris(c){const L=G.lvl;if(IRIS.L!==L){if(G.state!=='play')return;IRIS.L=L;IRIS.t=G.pvp||SAVE.set.rbFx===0&&SAVE.set.p6Ultra?0:performance.now()}
+  if(!IRIS.t)return;const u=(performance.now()-IRIS.t)/450;if(u>=1){IRIS.t=0;return}
+  const P=G.players[NET.on?NET.me|0:0]||G.players[0];if(!P)return;const VW=G.VW,VH=G.VH,px=clamp(P.x-G.cam.x,0,VW),py=clamp(P.y-14-G.cam.y,0,VH),R=Math.hypot(Math.max(px,VW-px),Math.max(py,VH-py))*u*u*(3-2*u)+10;
+  c.fillStyle='#07040a';for(let y=0;y<VH;y+=3){const d=y+1-py,q=R*R-d*d;if(q<=0){c.fillRect(0,y,VW,3);continue}const s=Math.round(Math.sqrt(q)/2)*2,a=Math.round(px-s),b=Math.round(px+s);if(a>0)c.fillRect(0,y,a,3);if(b<VW)c.fillRect(b,y,VW-b,3)}}
 function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let sx=0,sy=0;if(G.shake>.4&&SAVE.set.shake){sx=rnd(-G.shake,G.shake);sy=rnd(-G.shake,G.shake)}
   const cx=Math.round(G.cam.x+sx),cy=Math.round(G.cam.y+sy),tm=G.time;if(L.dirty){computeMask(L);L.dirty=0}
   drawBG(c,L.bg,{x:cx,y:cy},VW,VH,L.h*16,tm);drawRays(c,L.bg,{x:cx},VW,VH,tm);if(G.ltn>0){c.globalAlpha=G.ltn/16*.3;c.fillStyle='#dce8ff';c.fillRect(0,0,VW,VH);c.globalAlpha=1}drawFog(c,L.bg,L,cx,cy,VW,VH,tm,0);c.save();c.translate(-cx,-cy);const vis=(x,m)=>x>cx-(m||28)&&x<cx+VW+(m||28);
@@ -1709,9 +1749,11 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
     else if(t===5){const top=ty===0||L.t[(ty-1)*L.w+tx]!==5;c.drawImage(L.tiles,(top?7+((lf+tx)&3):11)*16,32,16,16,X,Y,16,16)}}
   if(G.dim>0){c.fillStyle='rgba(8,4,20,.5)';c.fillRect(cx,cy,VW,VH)}
   for(const z of G.zones){const x=Math.round(z.x-z.w/2),w=z.w,col=z.kind==='ice'?'#8ae8ff':z.kind==='venom'?'#8ae04a':z.kind==='dark'?'#c58cff':'#ff5a30';
-    if(z.tele>0){if((tm>>2)&1){c.fillStyle=col;c.fillRect(x,z.y-2,w,2);c.globalAlpha=.22;c.fillRect(x,z.y-z.h,w,z.h);c.globalAlpha=1}}
+    if(z.tele>0){/* warning: the light rises from the ground and reaches the top at the moment of the strike */
+      if(!z.tele0||z.tele>z.tele0)z.tele0=z.tele;const u=1-z.tele/z.tele0,hh=Math.round(z.h*u);c.fillStyle=col;c.globalAlpha=.1;c.fillRect(x,z.y-z.h,w,z.h);c.globalAlpha=.16+u*.16;c.fillRect(x,z.y-hh,w,hh);
+      c.globalAlpha=1;if((tm>>2)&1||u>.8){c.fillRect(x,z.y-2,w,2);c.fillRect(x,z.y-hh,w,1)}c.fillRect(x,z.y-z.h,3,1);c.fillRect(x,z.y-z.h,1,3);c.fillRect(x+w-3,z.y-z.h,3,1);c.fillRect(x+w-1,z.y-z.h,1,3)}
     else if(z.kind==='ice'){const k=Math.min(1,z.t/5)*(z.life<6?z.life/6:1);for(let i=0;i<3;i++){c.save();c.translate(Math.round(z.x-10+i*7),z.y);c.scale(1,-(k*z.h/14));c.drawImage(SPR.icicle,0,0);c.restore()}}
-    else if(z.kind==='pillar'||z.kind==='dark'){const cols=z.kind==='dark'?['#6a3ac8','#c58cff','#ffffff']:['#d83a18','#ff8a30','#fff0a0'],k=z.life<6?z.life/6:1;for(let i=0;i<3;i++){const ww=Math.max(1,Math.round(w*(1-i*.3)*k));c.fillStyle=cols[i];c.fillRect(Math.round(z.x-ww/2),z.y-z.h-10,ww,z.h+10)}}
+    else if(z.kind==='pillar'||z.kind==='dark'){drawBeam(c,z.x,z.y,w,z.h+10,z.life<6?z.life/6:1,tm,z.kind==='dark'?BEAM_DARK:BEAM_FIRE)}
     else{const fh=z.h*.6;for(let i=0;i<w;i+=3){const hh=Math.round(fh*(.4+.6*Math.abs(Math.sin(i*1.7+tm*.3))));c.fillStyle=z.kind==='venom'?(i%2?'#8ae04a':'#3a8a2a'):(i%2?'#ff8a30':'#ffd060');c.fillRect(x+i,z.y-hh,2,hh)}}}
   if(q>0){const sh=(e,big)=>{if(!vis(e.x,60))return;const gy=groundBelow(e.x,e.y-2);if(gy==null||gy-e.y>90)return;const s=big?SPR.shadowL:SPR.shadow;c.globalAlpha=clamp(1-(gy-e.y)/90,.2,1);c.drawImage(s,Math.round(e.x-s.ax),gy-2);c.globalAlpha=1};for(const e of G.enemies)if(e.st!=='dead')sh(e,e.w>20);for(const p of G.players)sh(p)}
   for(const k of G.picks){if(!vis(k.x,24))continue;const s=k.k==='coin'?SPR.coin[((tm>>3)+(k.x|0))&3]:SPR[k.k];c.drawImage(s,Math.round(k.x-s.ax),Math.round(k.y-s.height+1))}
@@ -1724,14 +1766,14 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
       case'firewall':for(let i=0;i<s.h;i+=2){const w=Math.round((6+4*Math.sin(i*.5+tm*.4))*(1-i/s.h*.5));c.fillStyle=i<s.h*.4?'#fff0a0':i<s.h*.7?'#ff8a30':'#d83a18';c.fillRect(x-w,y-i-2,w*2,2)}break}
     if(!sp)continue;if(s.kind==='fireball'&&Math.abs(s.vy)>Math.abs(s.vx)*1.5){c.save();c.translate(x,y);c.rotate(s.vy>0?Math.PI/2:-Math.PI/2);c.drawImage(sp,-sp.ax,-sp.ay);c.restore()}else if(s.vx<0){c.save();c.translate(x,y);c.scale(-1,1);c.drawImage(sp,-sp.ax,-sp.ay);c.restore()}else c.drawImage(sp,x-sp.ax,y-sp.ay)}
   for(const f of G.fx){switch(f.k){
-      case'arc':{const fr=(SPR.arc[f.set]||SPR.arc.sam)[f.n]||SPR.arc.sam.h,s=fr[Math.min(3,f.t>>1)];c.save();c.translate(Math.round(f.x),Math.round(f.y));c.scale(f.face,f.flip?-1:1);if(q===2)c.globalCompositeOperation='lighter';c.drawImage(s,-s.ax,-s.ay);c.restore();c.globalCompositeOperation='source-over'}break;
+      case'arc':{const fr=(SPR.arc[f.set]||SPR.arc.sam)[f.n]||SPR.arc.sam.h,s=fr[Math.min(3,f.t>>1)];c.save();c.translate(Math.round(f.x),Math.round(f.y));c.scale(f.face,f.flip?-1:1);if(q>=2)c.globalCompositeOperation='lighter';c.drawImage(s,-s.ax,-s.ay);c.restore();c.globalCompositeOperation='source-over'}break;
       case'ring':{const fr=SPR.ring[f.set]||SPR.ring.white,s=fr[Math.min(5,(f.t/3)|0)];c.drawImage(s,Math.round(f.x-s.ax),Math.round(f.y-s.ay))}break;
       case'ghost':drawSprite(c,f.S,f.an,f.at,f.x,f.y,f.face,f.col,.5*(1-f.t/12));break;
-      case'pillar':{const k=f.t<4?f.t/4:1-(f.t-4)/22,w=Math.max(1,Math.round(14*k)),w2=Math.max(1,Math.round(w*.4));c.fillStyle=f.col;c.fillRect(Math.round(f.x-w/2),f.y-f.h,w,f.h);c.fillStyle='#ffffff';c.fillRect(Math.round(f.x-w2/2),f.y-f.h,w2,f.h)}break;
+      case'pillar':drawBeam(c,f.x,f.y,14,f.h,f.t<4?f.t/4:1-(f.t-4)/22,f.t,[f.col,f.col,'#ffffff']);break;
       case'bolt':{c.fillStyle=f.t&1?'#ffffff':'#ffe27a';let px=f.x0,py=f.y0;for(let i=1;i<=8;i++){const u=i/8,x=f.x0+(f.x1-f.x0)*u+(i<8?rnd(-5,5):0),y=f.y0+(f.y1-f.y0)*u+(i<8?rnd(-5,5):0),st=Math.max(1,Math.max(Math.abs(x-px),Math.abs(y-py))|0);for(let j=0;j<=st;j++)c.fillRect(Math.round(px+(x-px)*j/st),Math.round(py+(y-py)*j/st),1,1);px=x;py=y}}break;
       case'txt':txt(c,trc(f.s),f.x,f.y,f.col,f.sc,1);break}}
-  for(let pass=0;pass<2;pass++){if(pass&&q===2)c.globalCompositeOperation='lighter';const pX0=cx-4,pX1=cx+VW+4,pY0=cy-4,pY1=cy+VH+4;for(const p of G.parts){if(!!p.add!==!!pass||p.x<pX0||p.x>pX1||p.y<pY0||p.y>pY1)continue;c.fillStyle=p.c[Math.min(p.c.length-1,((1-p.l/p.m)*p.c.length)|0)];c.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}}c.globalCompositeOperation='source-over';
-  for(const n of G.nums){const pop=q>0&&n.t<5?1:0;txt(c,trc(n.v),n.x,n.y-pop*2,n.col,n.sc+pop,1)}
+  for(let pass=0;pass<2;pass++){if(pass&&q>=2)c.globalCompositeOperation='lighter';const pX0=cx-4,pX1=cx+VW+4,pY0=cy-4,pY1=cy+VH+4;for(const p of G.parts){if(!!p.add!==!!pass||p.x<pX0||p.x>pX1||p.y<pY0||p.y>pY1)continue;c.fillStyle=p.c[Math.min(p.c.length-1,((1-p.l/p.m)*p.c.length)|0)];c.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}}c.globalCompositeOperation='source-over';
+  for(const n of G.nums){const pop=q>0&&n.t<5?1:0;if(n.t>32)c.globalAlpha=(41-n.t)/9;txt(c,trc(n.v),n.x,n.y-pop*2,n.col,n.sc+pop,1);if(n.t>32)c.globalAlpha=1}
   if(G.lock)for(const bx of[G.lock.x0,G.lock.x1])for(let y=cy-(cy%6);y<cy+VH;y+=6){c.fillStyle=((y+tm)>>2)&1?'#ffe27a':'#ff6a5a';c.fillRect(bx-1+Math.round(Math.sin((y+tm)*.2)),y,2,4)}
   c.restore();drawFog(c,L.bg,L,cx,cy,VW,VH,tm,1);drawFG(c,L.bg,L,cx,cy,VW,VH);
   if(T.dark>0){if(q>0){LX.globalCompositeOperation='source-over';LX.clearRect(0,0,VW,VH);LX.globalAlpha=T.dark*(1-(G.ltn||0)/16*.55);LX.fillStyle=T.amb;LX.fillRect(0,0,VW,VH);LX.globalAlpha=1;LX.globalCompositeOperation='destination-out';
@@ -1741,7 +1783,7 @@ function drawWorld(c){const L=G.lvl,VW=G.VW,VH=G.VH,T=L.theme,q=SAVE.set.q;let s
       for(const t of L.traps)if(t.k==='jet'&&t.t%170>=110&&vis(t.x))li(SL.m,t.x,t.y-20);if(G.boss){if(G.boss.c.dragon){li(SL.xl,G.boss.x,G.boss.y);li(SL.l,G.boss.hx,G.boss.hy)}else li(SL.l,G.boss.x,G.boss.y-20)}
       for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx+=2)if(L.t[ty*L.w+tx]===5&&(ty===0||L.t[(ty-1)*L.w+tx]!==5)&&L.i!==1&&L.i!==4)li(SL.m,tx*16+8,ty*16+6);
       c.drawImage(LC,0,0,VW,VH,0,0,VW,VH)}else{c.globalAlpha=T.dark*.4;c.fillStyle=T.amb;c.fillRect(0,0,VW,VH);c.globalAlpha=1}}
-  if(q===2){c.globalCompositeOperation='lighter';c.globalAlpha=.4;const gl=(k,x,y)=>{const s=SPR.glow[k].s;c.drawImage(s,Math.round(x-cx-s.ax),Math.round(y-cy-s.ay))};for(const t of L.torches)if(vis(t.x,40))gl('fire',t.x,t.y-22);for(const s of G.shots)if(s.kind==='fireball')gl('fire',s.x,s.y);for(const p of L.cps)if(p.on)gl('fire',p.x,p.y-14);c.globalAlpha=1;c.globalCompositeOperation='source-over'}
+  if(q>=2){c.globalCompositeOperation='lighter';c.globalAlpha=.4;const gl=(k,x,y)=>{const s=SPR.glow[k].s;c.drawImage(s,Math.round(x-cx-s.ax),Math.round(y-cy-s.ay))};for(const t of L.torches)if(vis(t.x,40))gl('fire',t.x,t.y-22);for(const s of G.shots)if(s.kind==='fireball')gl('fire',s.x,s.y);for(const p of L.cps)if(p.on)gl('fire',p.x,p.y-14);c.globalAlpha=1;c.globalCompositeOperation='source-over'}
   const wk=T.weather,wc=wk==='snow'?'#ffffff':wk==='ember'?'#ff9a3c':wk==='leaf'?'#a8d848':wk==='drip'?'#6ab8e8':wk==='rain'?'#9ab8e8':'#8a84a8';c.fillStyle=wc;if(wk==='rain'){c.globalAlpha=.55;for(const w of G.wx){const x=w.x|0,y=w.y|0;c.fillRect(x,y,1,3);c.fillRect(x+1,y-3,1,3)}c.globalAlpha=1}else for(const w of G.wx)c.fillRect(w.x|0,w.y|0,wk==='leaf'?2:1,wk==='drip'?3:1);
   if(G.flash>0){c.globalAlpha=Math.min(1,G.flash/8);c.fillStyle='#ffffff';c.fillRect(0,0,VW,VH);c.globalAlpha=1}
 }
@@ -1757,7 +1799,7 @@ function drawHUD(c){const VW=G.SW,VH=G.SH,tm=G.time,TM=NET.on&&NET.role==='guest
     c.globalAlpha=a*.7;c.fillStyle='#0a0614';c.fillRect(0,y,VW,30);c.globalAlpha=a;c.fillStyle=B.boss?'#c8322b':'#f2b63d';c.fillRect(0,y,VW,1);c.fillRect(0,y+29,VW,1);txt(c,b0,VW/2,y+4,B.boss?'#ff6a5a':'#ffe27a',1,1);txt(c,a0,VW/2,y+13,'#ffffff',txtW(a0,2)>VW-10?1:2,1);c.globalAlpha=1}}
   if(G.go>0&&(tm>>4)&1)txt(c,trc('GO >'),VW-8,VH>>1,'#ffe27a',2,2);
   if(G.state==='sync'||(NET.on&&NET.role==='guest'&&!NET.cur&&G.state==='play')){c.fillStyle='rgba(10,6,20,.7)';c.fillRect(0,(VH>>1)-10,VW,20);txt(c,trc(G.state==='sync'?'WAITING FOR YOUR PARTNER...':'SYNCING WITH HOST...'),VW/2,(VH>>1)-3,'#ffe27a',1,1)}}
-function render(){window.DSFRAME=(window.DSFRAME|0)+1;if(G.lvl&&(G.state==='play'||G.state==='pause'||G.state==='over'||G.state==='win'||G.state==='sync')){if(G.VW===G.SW&&G.VH===G.SH){CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over';CX.imageSmoothingEnabled=false;drawWorld(CX);CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over'}else{drawWorld(WX);CX.imageSmoothingEnabled=true;CX.drawImage(WB,0,0,G.VW,G.VH,0,0,G.SW,G.SH)}CX.imageSmoothingEnabled=false;drawScreen(CX);drawHUD(CX)}else drawTitle(CX)}
+function render(){window.DSFRAME=(window.DSFRAME|0)+1;if(G.lvl&&(G.state==='play'||G.state==='pause'||G.state==='over'||G.state==='win'||G.state==='sync')){if(G.VW===G.SW&&G.VH===G.SH){CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over';CX.imageSmoothingEnabled=false;drawWorld(CX);drawIris(CX);CX.setTransform(1,0,0,1,0,0);CX.globalAlpha=1;CX.globalCompositeOperation='source-over'}else{drawWorld(WX);drawIris(WX);CX.imageSmoothingEnabled=true;CX.drawImage(WB,0,0,G.VW,G.VH,0,0,G.SW,G.SH)}CX.imageSmoothingEnabled=false;drawScreen(CX);drawHUD(CX)}else drawTitle(CX)}
 let lastT=0,acc=0;
 function tick(){IN.poll();hpWatch();const prev=G.state;
   if(G.state==='play'){if(NET.on&&NET.role==='guest')NET.guestTick();else if(!UI.rotBlock()){NET.emit=NET.on&&NET.role==='host'&&NET.peer;step();NET.emit=false}}
