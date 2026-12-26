@@ -4218,15 +4218,19 @@ GC.giveItems = giveItems;
 
 /* ---------- gifts from the admin ---------- */
 function listenGifts() { if (GC.unG) { try { GC.unG(); } catch (e) {} GC.unG = null; } if (!online()) return; const m = fsm(), uid = SHOP.uid();
-  const onSnap = s => { if (SHOP.uid() !== uid) return; const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); GC.gifts = L; for (const g of L) if (!g.claimed) claimGift(g); };
+  const onSnap = s => { if (SHOP.uid() !== uid) return; const L = []; s.forEach(d => L.push(Object.assign({ id: d.id }, d.data()))); GC.gifts = L; for (const g of L) { if (!g.claimed) claimGift(g); else if (!DOING.has(g.id) && gpend()[g.id] && gpend()[g.id] === g.claimedAt) { DOING.add(g.id); applyGift(g); } } };
   try { const q = m.query(cref('admin_gifts'), m.where('uid', '==', uid)); if (m.onSnapshot) GC.unG = m.onSnapshot(q, onSnap, () => {}); else m.getDocs(q).then(onSnap, () => {}); } catch (e) {} }
 const DOING = new Set();
+/* a claim is noted in the save before the server hears of it, so a gift is not lost when the game closes in between */
+const gpend = () => { const p = SAVE.gpend; return p && typeof p === 'object' && !Array.isArray(p) ? p : (SAVE.gpend = {}); };
+function applyGift(g) { delete gpend()[g.id]; if (g.reset) { resetProgress(true); return; }
+  const got = giveItems(g); saveGame();
+  UI.note('legend', { t: TR('From the admin', 'Dari admin'), s: (g.msg ? String(g.msg).slice(0, 80) + ' · ' : '') + (got.join(', ') || TR('message', 'pesan')), ic: 'gift' in IDEF ? 'gift' : 'chest' }); }
 async function claimGift(g) { if (DOING.has(g.id)) return; DOING.add(g.id); const m = fsm();
   try { if (g.reset && !GC.rev) return;                                         /* a reset only ever applies to a reviewer account */
-    await m.updateDoc(dref('admin_gifts', g.id), { claimed: true, claimedAt: Date.now() });   /* the rules allow this flip once: the gift cannot be applied twice */
-    if (g.reset) { resetProgress(true); return; }
-    const got = giveItems(g); saveGame();
-    UI.note('legend', { t: TR('From the admin', 'Dari admin'), s: (g.msg ? String(g.msg).slice(0, 80) + ' · ' : '') + (got.join(', ') || TR('message', 'pesan')), ic: 'gift' in IDEF ? 'gift' : 'chest' }); }
+    const at = Date.now(); gpend()[g.id] = at; saveGame();
+    await m.updateDoc(dref('admin_gifts', g.id), { claimed: true, claimedAt: at });   /* the rules allow this flip once: the gift cannot be applied twice */
+    applyGift(g); }
   catch (e) { console.warn('[ADMIN] gift', e); } }
 
 /* ---------- reviewer progress reset (backup kept on this device) ---------- */

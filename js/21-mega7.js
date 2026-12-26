@@ -1152,16 +1152,22 @@ if (window.X2 && X2.S && X2.aiResult) {
   /* a paid order becomes diamonds/items exactly once: first the flag in Firestore, then the wallet */
   const claiming = new Set();
   async function claimGot(id) { if (claiming.has(id) || !CLOUD.user) return false; claiming.add(id); const uid = CLOUD.user.uid, m = fm();
-    try { const o = await m.runTransaction(fdb(), async tx => { const s = await tx.get(oref(id)); if (!s.exists()) return null; const d = s.data();
-          if (d.uid !== uid || d.status !== 'paid' || d.got) return null; tx.update(oref(id), { got: true, gotAt: Date.now() }); return d; });
-      if (!o || !CLOUD.user || CLOUD.user.uid !== uid) return false; const f = F(); if (f.got[id]) return false;
+    /* paid with real money, so nothing may get lost: the claim is noted in the save before the server is told (f.pend[id] = gotAt).
+       If the connection or the game dies between the server's "got" and the save, sweep() finds the same gotAt and finishes the claim. */
+    try { const at = Date.now(); { const f = F(); if (f.got[id]) return false; if (!f.pend || typeof f.pend !== 'object') f.pend = {}; f.pend[id] = at; save(); }
+      const o = await m.runTransaction(fdb(), async tx => { const s = await tx.get(oref(id)); if (!s.exists()) return null; const d = s.data();
+          if (d.uid !== uid || d.status !== 'paid' || d.got) return null;
+          if (L.pay(JSON.parse(JSON.stringify(F().w)), d.kind, d.sku, CAT).err) return null;      /* an item this (older) game does not know stays unclaimed until the game is updated */
+          tx.update(oref(id), { got: true, gotAt: at }); return d; });
+      if (!o || !CLOUD.user || CLOUD.user.uid !== uid) return false; return credit(id, o); }
+    catch (e) { console.warn('[M7 free] claim', id, e && e.code); return false; } finally { claiming.delete(id); } }
+  function credit(id, o) { const f = F(); if (f.got[id]) return false; if (f.pend) delete f.pend[id];
       const w = f.w, r = L.pay(w, o.kind, o.sku, CAT); f.w = w; f.got[id] = 1;
       f.t.unshift({ type: o.kind === 'bundle' ? 'bundle' : 'topup', sku: o.sku, dia: r.err ? 0 : r.results.reduce((a, x) => a + (x.dia || 0), 0), rp: o.amount, ref: id, at: Date.now() }); keep(f.t, 60);
       save(); show();
       try { UI.note('legend', { t: TR('Top up successful', 'Top up berhasil'), s: TR('Order ', 'Pesanan ') + id, ic: 'gem' }); AU.sfx('win'); } catch (e) {}
       return true; }
-    catch (e) { console.warn('[M7 free] claim', id, e && e.code); return false; } finally { claiming.delete(id); } }
-  async function sweep() { if (off() || !CLOUD.user || !CLOUD.db || !navigator.onLine) return; try { for (const o of await myOrders(CLOUD.user.uid)) if (o.status === 'paid' && !o.got) await claimGot(o.id); } catch (e) {} }
+  async function sweep() { if (off() || !CLOUD.user || !CLOUD.db || !navigator.onLine) return; try { for (const o of await myOrders(CLOUD.user.uid)) { if (o.status !== 'paid') continue; if (!o.got) await claimGot(o.id); else { const f = F(); if (!claiming.has(o.id) && !f.got[o.id] && f.pend && f.pend[o.id] && f.pend[o.id] === o.gotAt) credit(o.id, o); } } } catch (e) {} }
 
   const API = {
     async m7Wallet() { uidOf(); setTimeout(sweep, 50); return ret({}); },
